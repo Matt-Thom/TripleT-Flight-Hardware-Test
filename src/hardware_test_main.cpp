@@ -13,6 +13,11 @@
 #include "output_handlers/serial_output.h"
 #include "output_handlers/feedback_control.h"
 #include "sensor_tests/imu_test.h"
+#include "sensor_tests/accelerometer_test.h"
+#include "sensor_tests/barometer_test.h"
+#include "sensor_tests/gps_test.h"
+#include "sensor_tests/sd_test.h"
+#include "sensor_tests/io_test.h"
 #include "test_utils.h"
 
 // Global state machine
@@ -92,37 +97,54 @@ void runInitialTestPass() {
     
     uint32_t start_time = millis();
     
-    // Test ICM-20948 if detected
+    // Test ICM-20948 IMU if detected
     if (detected_hw.icm20948_detected) {
         TestStatus status = IMUTest::runTest(detected_hw.icm20948_addr);
         test_state_machine.setComponentStatus(COMP_ICM20948, status);
+        Serial.println();
     }
     
-    // TODO: Test KX134
+    // Test KX134 Accelerometer if detected
     if (detected_hw.kx134_detected) {
-        // TestStatus status = KX134Test::runTest(detected_hw.kx134_addr);
-        // test_state_machine.setComponentStatus(COMP_KX134, status);
+        TestStatus status = AccelerometerTest::runTest(detected_hw.kx134_addr);
+        test_state_machine.setComponentStatus(COMP_KX134, status);
+        Serial.println();
     }
     
-    // TODO: Test MS5611
+    // Test MS5611 Barometer if detected
     if (detected_hw.ms5611_detected) {
-        // TestStatus status = MS5611Test::runTest(detected_hw.ms5611_addr);
-        // test_state_machine.setComponentStatus(COMP_MS5611, status);
+        TestStatus status = BarometerTest::runTest(detected_hw.ms5611_addr);
+        test_state_machine.setComponentStatus(COMP_MS5611, status);
+        Serial.println();
     }
     
-    // TODO: Test GPS
+    // Test GPS if detected
     if (detected_hw.gps_detected) {
-        // TestStatus status = GPSTest::runTest();
-        // test_state_machine.setComponentStatus(COMP_GPS, status);
+        TestStatus status = GPSTest::runTest();
+        test_state_machine.setComponentStatus(COMP_GPS, status);
+        Serial.println();
     }
     
-    // TODO: Test SD Card
+    // Test SD Card if detected
     if (detected_hw.sd_card_detected) {
-        // TestStatus status = SDCardTest::runTest();
-        // test_state_machine.setComponentStatus(COMP_SD_CARD, status);
+        TestStatus status = SDCardTest::runTest();
+        test_state_machine.setComponentStatus(COMP_SD_CARD, status);
+        Serial.println();
     }
     
-    // TODO: Test I/O components
+    // Test Pyro Channels
+    if (detected_hw.pyro_channels_detected) {
+        TestStatus status = IOTest::runPyroTest();
+        test_state_machine.setComponentStatus(COMP_PYRO_1, status);
+        Serial.println();
+    }
+    
+    // Test Servo Actuators
+    if (detected_hw.servos_detected) {
+        TestStatus status = IOTest::runServoTest();
+        test_state_machine.setComponentStatus(COMP_SERVO_1, status);
+        Serial.println();
+    }
     
     uint32_t elapsed = millis() - start_time;
     
