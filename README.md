@@ -2,7 +2,8 @@
 
 **Project Status:** Initial Setup
 
-A comprehensive hardware testing suite for TripleT flight systems.
+This firmware is SOLELY for the purposes of verifying the hardware plaform of the TripleT Flight computer that is found at https://github.com/madmonkey71/TripleT-Flight-Firmware.
+It aims to be a comprehensive testing suite for the hardware platform that will verify the hardware platform is functioning as needed for the Flight Firmware
 
 ## Quick Start
 
@@ -34,7 +35,15 @@ TripleT-Flight-Hardware-Test/
 
 ## License
 
-[Add your license here]
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+You are free to:
+- ✅ Use for commercial purposes
+- ✅ Modify the code
+- ✅ Distribute the code
+- ✅ Private use
+
+The only requirement is to include a copy of the license and copyright notice.
 
 ## Contributing
 
