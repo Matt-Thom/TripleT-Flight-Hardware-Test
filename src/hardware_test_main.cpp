@@ -19,6 +19,10 @@
 StateMachine test_state_machine;
 DetectedHardware detected_hw;
 
+// Forward declarations
+void runInitialTestPass();
+void printTestSummary();
+
 /**
  * @brief Arduino setup function
  * Runs once at startup

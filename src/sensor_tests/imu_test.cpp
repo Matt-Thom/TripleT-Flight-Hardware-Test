@@ -86,8 +86,17 @@ TestStatus IMUTest::runTest(uint8_t i2c_address) {
 }
 
 bool IMUTest::detect(uint8_t& address) {
-    return TestUtils::isI2CDevicePresent(ICM20948_ADDR_PRIMARY) ||
-           TestUtils::isI2CDevicePresent(ICM20948_ADDR_ALTERNATE);
+    bool primary = TestUtils::isI2CDevicePresent(ICM20948_ADDR_PRIMARY);
+    if (primary) {
+        address = ICM20948_ADDR_PRIMARY;
+        return true;
+    }
+    
+    bool alternate = TestUtils::isI2CDevicePresent(ICM20948_ADDR_ALTERNATE);
+    if (alternate) {
+        address = ICM20948_ADDR_ALTERNATE;
+    }
+    return alternate;
 }
 
 bool IMUTest::initialize(uint8_t address) {
