@@ -1,3 +1,17 @@
+# PlatformIO Core directories
+.pio/
+.pioenvs/
+.piolibdeps/
+.platformio/
+
+# PlatformIO build output
+.vscode/.Browse.VC.db
+.vscode/c_cpp_properties.json
+.vscode/extensions.json
+.vscode/launch.json
+.vscode/settings.json
+.vscode/*.log
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -103,17 +117,27 @@ dmypy.json
 *.swp
 *.swo
 *~
+.clang-format
 
 # OS
 .DS_Store
 Thumbs.db
 
-# Hardware/Test specific
+# Hardware/Embedded Development
 *.hex
 *.elf
 *.bin
-build/
-.build/
+*.map
+*.lss
+*.sym
 *.o
 *.a
+*.d
 
+# Compiler/Linker output
+*.out
+*.su
+
+# GDB/Debugging
+.gdbinit
+.gdb_history
