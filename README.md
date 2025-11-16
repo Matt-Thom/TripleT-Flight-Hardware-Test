@@ -2,7 +2,7 @@
 
 **Project Status:** Core Architecture Complete - Initial Development Phase
 
-**Firmware Version:** 1.0.0
+**Test Suite Firmware Version:** 1.0.0
 
 This is a **standalone hardware testing and validation firmware** for the TripleT Flight Platform. It runs on a Teensy 4.1 microcontroller and provides comprehensive testing of all hardware components without requiring the main flight firmware.
 

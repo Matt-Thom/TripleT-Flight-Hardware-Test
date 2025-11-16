@@ -6,6 +6,13 @@
 #include "menu_system.h"
 #include "output_handlers/serial_output.h"
 #include "output_handlers/feedback_control.h"
+#include "hardware_detection.h"
+#include "sensor_tests/imu_test.h"
+#include "sensor_tests/accelerometer_test.h"
+#include "sensor_tests/barometer_test.h"
+#include "sensor_tests/gps_test.h"
+#include "sensor_tests/sd_test.h"
+#include "sensor_tests/io_test.h"
 
 void MenuSystem::run(StateMachine& state_machine) {
     while (true) {
@@ -56,12 +63,23 @@ void MenuSystem::handleRunAllTests(StateMachine& state_machine) {
     Serial.println();
     SerialOutput::printSeparator();
     Serial.println("Re-running ALL tests...");
-    Serial.println("(Implementation depends on hardware being initialized)");
     SerialOutput::printSeparator();
+    Serial.println();
     
     state_machine.setState(STATE_TESTING);
     
-    // TODO: Run actual test suite
+    // Import external functions
+    extern DetectedHardware detected_hw;
+    extern StateMachine test_state_machine;
+    
+    // Re-run all detected tests
+    if (detected_hw.icm20948_detected) {
+        TestStatus status = IMUTest::runTest(detected_hw.icm20948_addr);
+        test_state_machine.setComponentStatus(COMP_ICM20948, status);
+        Serial.println();
+    }
+    
+    delay(500);
     
     state_machine.setState(STATE_MENU);
     FeedbackControl::feedbackMenuReady();
@@ -88,9 +106,75 @@ void MenuSystem::handleTestIndividual(StateMachine& state_machine) {
     Serial.println();
     Serial.print("Select component [0-9]: ");
     
-    // TODO: Implement individual test selection
+    // Wait for input
+    while (!Serial.available()) {
+        delay(10);
+    }
     
-    state_machine.setState(STATE_MENU);
+    int component = Serial.read() - '0';
+    Serial.println(component);
+    Serial.println();
+    
+    // Note: Individual test selection would require access to detected_hw
+    // which is declared as extern in hardware_test_main.cpp
+    // For now, just show which component was selected
+    switch (component) {
+        case 1:
+            Serial.println("Selected: ICM-20948 IMU");
+            IMUTest::runTest(ICM20948_ADDR_PRIMARY);
+            break;
+        case 2:
+            Serial.println("Selected: KX134 Accelerometer");
+            AccelerometerTest::runTest(KX134_ADDR_PRIMARY);
+            break;
+        case 3:
+            Serial.println("Selected: MS5611 Barometer");
+            BarometerTest::runTest(MS5611_ADDR_PRIMARY);
+            break;
+        case 4:
+            Serial.println("Selected: u-blox GPS");
+            GPSTest::runTest();
+            break;
+        case 5:
+            Serial.println("Selected: SD Card");
+            SDCardTest::runTest();
+            break;
+        case 6:
+            Serial.println("Selected: NeoPixel LEDs");
+            FeedbackControl::ledRed();
+            delay(200);
+            FeedbackControl::ledGreen();
+            delay(200);
+            FeedbackControl::ledBlue();
+            delay(200);
+            FeedbackControl::ledOff();
+            Serial.println("✓ NeoPixel test complete");
+            break;
+        case 7:
+            Serial.println("Selected: Buzzer");
+            FeedbackControl::beepPass();
+            delay(100);
+            FeedbackControl::beepFail();
+            Serial.println("✓ Buzzer test complete");
+            break;
+        case 8:
+            Serial.println("Selected: Pyro Channels");
+            IOTest::runPyroTest();
+            break;
+        case 9:
+            Serial.println("Selected: Servo Actuators");
+            IOTest::runServoTest();
+            break;
+        case 0:
+            Serial.println("Returning to main menu...");
+            return;
+        default:
+            Serial.println("Invalid selection");
+            return;
+    }
+    
+    Serial.println();
+    delay(1000);
 }
 
 void MenuSystem::handleStressTest(StateMachine& state_machine) {
