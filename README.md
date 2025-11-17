@@ -68,11 +68,13 @@ This firmware provides a complete hardware validation system for the TripleT Fli
 #### Phase 2: Automatic Test Suite
 - Single comprehensive pass through all detected hardware
 - Collects 5-10 samples per sensor for averaging
-- Validates readings against expected ranges
-- Real-time pass/fail feedback
+- **Reports raw sensor data without validation**
+- **Tests pass if sensors communicate successfully**
+- Real-time data display + visual/audio feedback
 - Error handling with safe fallback
 
-**Output:** Real-time serial feedback + visual/audio feedback
+**Output:** Real-time serial feedback + visual/audio feedback  
+**Note:** Firmware reports what sensors read - user interprets values based on test conditions
 
 #### Phase 3: Report Generation
 - ✅ **IMPLEMENTED:** Creates timestamped markdown format reports
@@ -248,10 +250,11 @@ Comprehensive markdown report with live sensor data:
 - Servo signal generation
 
 **Important Notes Documented:**
-- Orientation-independent validation methodology
-- No axis-specific expectations (works in any mounting angle)
+- **No value validation** - raw sensor data reported as-is
+- Works in any orientation or test condition
+- User interprets readings based on their specific setup
 - GPS cold start considerations (up to 30 minutes)
-- Standard atmosphere altitude calculations
+- Standard atmosphere altitude calculations (informational)
 
 ## Development Roadmap
 
@@ -269,7 +272,7 @@ Comprehensive markdown report with live sensor data:
 - [x] **SD card test framework**
 - [x] **I/O testing (NeoPixels, Buzzer, Pyro, Servos)**
 - [x] **Comprehensive markdown report generation**
-- [x] **Orientation-independent validation (magnitude-based)**
+- [x] **No value validation - raw data reporting only**
 - [x] **View report summary feature**
 - [x] **Individual component testing**
 - [x] Main entry point and orchestration
