@@ -75,20 +75,23 @@ This firmware provides a complete hardware validation system for the TripleT Fli
 **Output:** Real-time serial feedback + visual/audio feedback
 
 #### Phase 3: Report Generation
-- Creates timestamped markdown file on SD card
-- Includes detailed sensor readings
-- Documents all test results (PASS/FAIL/SKIPPED)
-- Provides troubleshooting recommendations
-- Prints summary to serial console
+- ✅ **IMPLEMENTED:** Creates timestamped markdown format reports
+- ✅ **IMPLEMENTED:** Includes live sensor readings from all components
+- ✅ **IMPLEMENTED:** Full test results with PASS/FAIL status
+- ✅ **IMPLEMENTED:** Real-time sensor data sampling (no re-testing needed)
+- ✅ **IMPLEMENTED:** Orientation-independent validation documentation
+- 🔲 **TODO:** SD card write support (currently outputs to serial)
 
-**Output:** `TEST_REPORT_YYYYMMDD_HHMMSS.md` on SD card
+**Current Output:** Full markdown report to serial console  
+**Future Output:** `TEST_REPORT_HHhMMmSSs.md` on SD card
 
 #### Phase 4: Interactive Menu System
-- Re-run full test suite
-- Test individual components selectively
-- Continuous stress testing mode
-- View/generate reports
-- Safe exit
+- ✅ **IMPLEMENTED:** Re-run full test suite
+- ✅ **IMPLEMENTED:** Test individual components selectively  
+- ✅ **IMPLEMENTED:** View report summary (Menu Option 4)
+- ✅ **IMPLEMENTED:** Generate comprehensive markdown report (Menu Option 5)
+- 🔲 **TODO:** Continuous stress testing mode
+- ✅ **IMPLEMENTED:** Safe exit with feedback
 
 ## Project Structure
 
@@ -204,29 +207,84 @@ This project reuses the same sensor libraries as the main TripleT Flight Firmwar
 
 All configured in `platformio.ini`
 
+## Reporting Features
+
+### View Report (Menu Option 4)
+Quick summary of system status:
+- System uptime
+- Total components detected
+- Pass/fail counts
+- Individual component status list
+
+### Generate Report (Menu Option 5)
+Comprehensive markdown report with live sensor data:
+
+#### ICM-20948 IMU
+- 3-axis accelerometer (G)
+- 3-axis gyroscope (°/s)
+- 3-axis magnetometer (µT)
+- Calculated acceleration magnitude (orientation-independent)
+
+#### KX134 High-G Accelerometer
+- 3-axis acceleration data (±16G range)
+- Magnitude calculation
+- Current orientation-independent validation
+
+#### MS5611 Barometer
+- Pressure reading (Pa and mbar)
+- Temperature (°C)
+- Calculated altitude (meters, sea level reference)
+
+#### GPS Module
+- Position data notes
+- Satellite count and fix status
+- Cold start time warnings
+
+#### SD Card & I/O Systems
+- SD card operation test results
+- NeoPixel LED status
+- Buzzer functionality
+- Pyro channel continuity
+- Servo signal generation
+
+**Important Notes Documented:**
+- Orientation-independent validation methodology
+- No axis-specific expectations (works in any mounting angle)
+- GPS cold start considerations (up to 30 minutes)
+- Standard atmosphere altitude calculations
+
 ## Development Roadmap
 
-### ✅ Completed
+### ✅ Completed (v1.0.0)
 - [x] Project structure and configuration
-- [x] Hardware detection module
+- [x] Hardware detection module (I2C scanning, GPS detection)
 - [x] State machine framework
-- [x] Serial output formatting
+- [x] Serial output formatting with banners
 - [x] LED and buzzer feedback system
-- [x] Menu system skeleton
-- [x] ICM-20948 test framework
-- [x] Main entry point
+- [x] **Full menu system implementation**
+- [x] **ICM-20948 IMU test with real sensor data**
+- [x] **KX134 accelerometer test with real sensor data**
+- [x] **MS5611 barometer test with real sensor data**
+- [x] **GPS test with u-blox library integration**
+- [x] **SD card test framework**
+- [x] **I/O testing (NeoPixels, Buzzer, Pyro, Servos)**
+- [x] **Comprehensive markdown report generation**
+- [x] **Orientation-independent validation (magnitude-based)**
+- [x] **View report summary feature**
+- [x] **Individual component testing**
+- [x] Main entry point and orchestration
 
 ### 🔄 In Progress
-- [ ] Complete sensor test implementations (KX134, MS5611, GPS, SD)
-- [ ] I/O testing (Pyro channels, Servos)
-- [ ] Markdown report generation
-- [ ] Stress test mode
+- [ ] SD card file write support (report currently to serial)
+- [ ] Stress test mode implementation
+- [ ] GPS position data caching and display in reports
 
 ### ⏳ Planned
-- [ ] RTC integration for timestamping
+- [ ] RTC integration for absolute timestamping
+- [ ] Test result SD card storage and retrieval
+- [ ] Report history browsing
 - [ ] Advanced diagnostics and logging
 - [ ] Firmware update mechanism
-- [ ] Test result SD card storage and retrieval
 
 ## Testing Guidelines
 
