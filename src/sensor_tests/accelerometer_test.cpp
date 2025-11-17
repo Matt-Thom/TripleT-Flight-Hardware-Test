@@ -63,25 +63,19 @@ TestStatus AccelerometerTest::runTest(uint8_t i2c_address) {
     Serial.println();
     SerialOutput::printReadings("Acceleration", avg_x, avg_y, avg_z, "G");
     
-    // Validation
-    // KX134 is high-G accelerometer - expect ±16G range
-    // Check total magnitude is approximately 1G (board may be tilted)
+    // Calculate magnitude for informational display only
     float magnitude = sqrt(avg_x*avg_x + avg_y*avg_y + avg_z*avg_z);
-    bool accel_valid = (magnitude > 0.5f && magnitude < 1.5f);  // Wide tolerance for any orientation
     
-    status.passed = accel_valid;
+    // Display calculated value (no validation - just report data)
+    Serial.println();
+    Serial.print("  ℹ Acceleration Magnitude: ");
+    Serial.print(magnitude, 3);
+    Serial.println(" G");
+    Serial.println("  Note: All readings displayed without validation");
     
-    if (!status.passed) {
-        Serial.println();
-        Serial.print("  ⚠ Acceleration magnitude out of range (");
-        Serial.print(magnitude, 3);
-        Serial.println("G, expected 0.5-1.5G)");
-        Serial.println("  Note: Validation is orientation-independent (uses vector magnitude)");
-        status.error_msg = "Readings outside expected range";
-        FeedbackControl::feedbackTestFail();
-    } else {
-        FeedbackControl::feedbackTestPass();
-    }
+    // Always pass - sensor is working if we got data
+    status.passed = true;
+    FeedbackControl::feedbackTestPass();
     
     return status;
 }

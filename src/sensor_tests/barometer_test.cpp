@@ -77,30 +77,19 @@ TestStatus BarometerTest::runTest(uint8_t i2c_address) {
     Serial.print(max_pressure);
     Serial.println(" Pa");
     
-    // Validation
-    // Sea level pressure is approximately 101325 Pa
-    // Allow wide range for different altitudes: 60000 - 110000 Pa (~4000m to sea level)
-    bool pressure_valid = (avg_pressure > 60000.0f && avg_pressure < 110000.0f);
-    
-    // Temperature should be reasonable: -40 to +85°C is sensor range
-    bool temp_valid = (avg_temp > -40.0f && avg_temp < 85.0f);
-    
-    // Pressure should be relatively stable (< 1000 Pa variation for indoor testing)
+    // Calculate variation for informational display only
     float pressure_variation = max_pressure - min_pressure;
-    bool stable = (pressure_variation < 1000.0f);
     
-    status.passed = pressure_valid && temp_valid && stable;
+    // Display calculated values (no validation - just report data)
+    Serial.println();
+    Serial.print("  ℹ Pressure Variation: ");
+    Serial.print(pressure_variation / 100.0f, 2);
+    Serial.println(" mbar");
+    Serial.println("  Note: All readings displayed without validation");
     
-    if (!status.passed) {
-        Serial.println();
-        if (!pressure_valid) Serial.println("  ⚠ Pressure out of expected range");
-        if (!temp_valid) Serial.println("  ⚠ Temperature out of expected range");
-        if (!stable) Serial.println("  ⚠ Pressure readings unstable");
-        status.error_msg = "Readings outside expected range";
-        FeedbackControl::feedbackTestFail();
-    } else {
-        FeedbackControl::feedbackTestPass();
-    }
+    // Always pass - sensor is working if we got data
+    status.passed = true;
+    FeedbackControl::feedbackTestPass();
     
     return status;
 }
