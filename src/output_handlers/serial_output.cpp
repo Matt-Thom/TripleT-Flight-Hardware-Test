@@ -10,9 +10,17 @@ void SerialOutput::printBanner() {
     Serial.println();
     Serial.println("╔════════════════════════════════════════════════════╗");
     Serial.println("║  TRIPLET FLIGHT HARDWARE TEST FIRMWARE             ║");
-    Serial.print("║  Version: ");
-    Serial.print(FW_VERSION);
-    Serial.println("                            ║");
+    
+    // Calculate padding for version line (box is 52 chars wide, 2 for borders = 50 inside)
+    String version_line = "║  Version: ";
+    version_line += FW_VERSION;
+    int padding_needed = 52 - version_line.length() - 1;  // -1 for closing ║
+    for (int i = 0; i < padding_needed; i++) {
+        version_line += " ";
+    }
+    version_line += "║";
+    Serial.println(version_line);
+    
     Serial.println("╚════════════════════════════════════════════════════╝");
     Serial.println();
 }

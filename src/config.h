@@ -36,6 +36,9 @@
 #define MS5611_ADDR_PRIMARY 0x76
 #define MS5611_ADDR_ALTERNATE 0x77
 
+// u-blox GPS I2C Address (some modules support I2C interface)
+#define GPS_I2C_ADDR 0x42
+
 // ============================================================================
 // PIN ASSIGNMENTS
 // ============================================================================

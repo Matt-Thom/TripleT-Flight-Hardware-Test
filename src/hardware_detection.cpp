@@ -106,18 +106,34 @@ int HardwareDetector::scanI2CBus() {
 }
 
 bool HardwareDetector::detectGPS() {
-    // Send a UBX protocol ping
-    uint8_t ubx_ping[] = {0xB5, 0x62, 0x06, 0x00, 0x00, 0x00, 0x06, 0x18};
+    // Check for GPS on I2C first (u-blox modules often have I2C interface)
+    if (TestUtils::isI2CDevicePresent(GPS_I2C_ADDR)) {
+        Serial.println("  GPS detected on I2C (0x42)");
+        return true;
+    }
     
+    // Try UART detection
+    // Clear any existing data
+    while (GPS_SERIAL.available()) {
+        GPS_SERIAL.read();
+    }
+    
+    // Send a UBX protocol ping (UBX-CFG-PRT poll)
+    uint8_t ubx_ping[] = {0xB5, 0x62, 0x06, 0x00, 0x00, 0x00, 0x06, 0x18};
     GPS_SERIAL.write(ubx_ping, sizeof(ubx_ping));
     
-    // Wait for response with timeout
+    // Wait for response with longer timeout (GPS may need time to respond)
     uint32_t start = millis();
-    while (millis() - start < 500) {
+    while (millis() - start < 2000) {
         if (GPS_SERIAL.available()) {
-            GPS_SERIAL.read();  // Clear buffer
+            Serial.println("  GPS detected on UART (Serial1)");
+            // Clear buffer
+            while (GPS_SERIAL.available()) {
+                GPS_SERIAL.read();
+            }
             return true;
         }
+        delay(10);  // Small delay to prevent busy-waiting
     }
     
     return false;

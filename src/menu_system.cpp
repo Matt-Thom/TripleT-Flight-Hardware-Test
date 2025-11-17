@@ -68,18 +68,68 @@ void MenuSystem::handleRunAllTests(StateMachine& state_machine) {
     
     state_machine.setState(STATE_TESTING);
     
-    // Import external functions
+    // Import external variables
     extern DetectedHardware detected_hw;
     extern StateMachine test_state_machine;
     
-    // Re-run all detected tests
+    uint32_t start_time = millis();
+    
+    // Test ICM-20948 IMU if detected
     if (detected_hw.icm20948_detected) {
         TestStatus status = IMUTest::runTest(detected_hw.icm20948_addr);
         test_state_machine.setComponentStatus(COMP_ICM20948, status);
         Serial.println();
     }
     
-    delay(500);
+    // Test KX134 Accelerometer if detected
+    if (detected_hw.kx134_detected) {
+        TestStatus status = AccelerometerTest::runTest(detected_hw.kx134_addr);
+        test_state_machine.setComponentStatus(COMP_KX134, status);
+        Serial.println();
+    }
+    
+    // Test MS5611 Barometer if detected
+    if (detected_hw.ms5611_detected) {
+        TestStatus status = BarometerTest::runTest(detected_hw.ms5611_addr);
+        test_state_machine.setComponentStatus(COMP_MS5611, status);
+        Serial.println();
+    }
+    
+    // Test GPS if detected
+    if (detected_hw.gps_detected) {
+        TestStatus status = GPSTest::runTest();
+        test_state_machine.setComponentStatus(COMP_GPS, status);
+        Serial.println();
+    }
+    
+    // Test SD Card if detected
+    if (detected_hw.sd_card_detected) {
+        TestStatus status = SDCardTest::runTest();
+        test_state_machine.setComponentStatus(COMP_SD_CARD, status);
+        Serial.println();
+    }
+    
+    // Test Pyro Channels
+    if (detected_hw.pyro_channels_detected) {
+        TestStatus status = IOTest::runPyroTest();
+        test_state_machine.setComponentStatus(COMP_PYRO_1, status);
+        Serial.println();
+    }
+    
+    // Test Servo Actuators
+    if (detected_hw.servos_detected) {
+        TestStatus status = IOTest::runServoTest();
+        test_state_machine.setComponentStatus(COMP_SERVO_1, status);
+        Serial.println();
+    }
+    
+    uint32_t elapsed = millis() - start_time;
+    
+    Serial.println();
+    Serial.print("All tests completed in ");
+    Serial.print(elapsed);
+    Serial.println(" ms");
+    Serial.println();
     
     state_machine.setState(STATE_MENU);
     FeedbackControl::feedbackMenuReady();
@@ -215,8 +265,47 @@ void MenuSystem::handleGenerateReport() {
     Serial.println();
     SerialOutput::printSeparator();
     Serial.println("Generating New Markdown Report...");
+    Serial.println();
     
-    // TODO: Generate markdown report and write to SD card
+    // Generate timestamp for filename
+    char filename[64];
+    unsigned long uptime_seconds = millis() / 1000;
+    unsigned long hours = uptime_seconds / 3600;
+    unsigned long minutes = (uptime_seconds % 3600) / 60;
+    unsigned long seconds = uptime_seconds % 60;
+    
+    snprintf(filename, sizeof(filename), "TEST_REPORT_%02luh%02lum%02lus.md", 
+             hours, minutes, seconds);
+    
+    Serial.print("Report filename: ");
+    Serial.println(filename);
+    Serial.println();
+    
+    // TODO: Actually write report to SD card using SdFat library
+    // For now, just show what would be saved
+    Serial.println("Report contents:");
+    Serial.println("# TripleT Flight Hardware Test Report");
+    Serial.println();
+    Serial.print("Generated at: ");
+    Serial.print(uptime_seconds);
+    Serial.println(" seconds after boot");
+    Serial.println();
+    
+    // Get component status from state machine
+    extern StateMachine test_state_machine;
+    
+    Serial.println("## Test Results");
+    Serial.print("- Tests Passed: ");
+    Serial.println(test_state_machine.getPassCount());
+    Serial.print("- Tests Failed: ");
+    Serial.println(test_state_machine.getFailCount());
+    Serial.println();
+    
+    Serial.println("✓ Report generation complete");
+    Serial.print("   (Would be saved to SD card as: ");
+    Serial.print(filename);
+    Serial.println(")");
+    Serial.println();
     
     SerialOutput::printSeparator();
 }
