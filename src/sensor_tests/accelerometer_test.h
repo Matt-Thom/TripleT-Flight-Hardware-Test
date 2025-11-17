@@ -20,12 +20,16 @@ public:
      * @brief Detect KX134 on I2C bus
      */
     static bool detect(uint8_t& address);
+    
+    /**
+     * @brief Read sensor data (public for reporting)
+     */
+    static bool readAcceleration(float& x, float& y, float& z);
 
 private:
     AccelerometerTest();  // Utility class
     
     static bool initialize(uint8_t address);
-    static bool readAcceleration(float& x, float& y, float& z);
 };
 
 #endif  // ACCELEROMETER_TEST_H

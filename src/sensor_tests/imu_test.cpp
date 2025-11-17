@@ -103,9 +103,20 @@ TestStatus IMUTest::runTest(uint8_t i2c_address) {
     
     if (!status.passed) {
         Serial.println();
-        if (!accel_valid) Serial.println("  ⚠ Accelerometer out of range");
-        if (!gyro_valid) Serial.println("  ⚠ Gyroscope drift detected");
-        if (!mag_valid) Serial.println("  ⚠ Magnetometer reading invalid");
+        if (!accel_valid) {
+            Serial.print("  ⚠ Accelerometer magnitude out of range (");
+            Serial.print(accel_magnitude, 3);
+            Serial.println("G, expected 0.5-1.5G)");
+        }
+        if (!gyro_valid) {
+            Serial.println("  ⚠ Gyroscope drift excessive (>10°/s)");
+        }
+        if (!mag_valid) {
+            Serial.print("  ⚠ Magnetometer magnitude out of range (");
+            Serial.print(mag_magnitude, 2);
+            Serial.println("µT, expected 15-150µT)");
+        }
+        Serial.println("  Note: Validation is orientation-independent (uses vector magnitude)");
         status.error_msg = "Sensor readings out of expected range";
         FeedbackControl::feedbackTestFail();
     } else {

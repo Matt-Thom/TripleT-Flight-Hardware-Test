@@ -73,7 +73,10 @@ TestStatus AccelerometerTest::runTest(uint8_t i2c_address) {
     
     if (!status.passed) {
         Serial.println();
-        Serial.println("  ⚠ Accelerometer readings out of expected range");
+        Serial.print("  ⚠ Acceleration magnitude out of range (");
+        Serial.print(magnitude, 3);
+        Serial.println("G, expected 0.5-1.5G)");
+        Serial.println("  Note: Validation is orientation-independent (uses vector magnitude)");
         status.error_msg = "Readings outside expected range";
         FeedbackControl::feedbackTestFail();
     } else {
