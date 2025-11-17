@@ -48,15 +48,21 @@ TestStatus GPSTest::runTest() {
     
     // Read GPS data
     float lat, lon, alt;
+    int sat_count = getSatelliteCount();
+    
+    Serial.print("  Satellites in view: ");
+    Serial.println(sat_count);
+    
     if (!readPosition(lat, lon, alt)) {
         SerialOutput::printError("GPS", "Failed to read position");
+        Serial.print("  (Satellites: ");
+        Serial.print(sat_count);
+        Serial.println(")");
         status.passed = false;
         status.error_msg = "Position read failed";
         FeedbackControl::feedbackTestFail();
         return status;
     }
-    
-    int sat_count = getSatelliteCount();
     
     // Print results
     Serial.println();
@@ -159,16 +165,24 @@ bool GPSTest::waitForFix(uint32_t timeout_ms) {
 }
 
 bool GPSTest::readPosition(float& latitude, float& longitude, float& altitude) {
-    if (!gps.getPVT()) {
-        return false;
+    // Try multiple times to get fresh PVT data (GPS may have fix but data not ready)
+    for (int attempt = 0; attempt < 10; attempt++) {
+        if (gps.getPVT()) {
+            // Get position data (values are in degrees * 10^7 for lat/lon, mm for altitude)
+            latitude = gps.getLatitude() / 10000000.0f;
+            longitude = gps.getLongitude() / 10000000.0f;
+            altitude = gps.getAltitude() / 1000.0f;  // Convert mm to meters
+            
+            // Verify we got valid data (not all zeros)
+            if (latitude != 0.0f || longitude != 0.0f) {
+                return true;
+            }
+        }
+        delay(100);  // Wait for GPS to populate data
     }
     
-    // Get position data (values are in degrees * 10^7 for lat/lon, mm for altitude)
-    latitude = gps.getLatitude() / 10000000.0f;
-    longitude = gps.getLongitude() / 10000000.0f;
-    altitude = gps.getAltitude() / 1000.0f;  // Convert mm to meters
-    
-    return true;
+    Serial.println("  Debug: getPVT() failed or returned zero coordinates");
+    return false;
 }
 
 int GPSTest::getSatelliteCount() {
