@@ -7,10 +7,11 @@
 #include "../test_utils.h"
 #include "../output_handlers/serial_output.h"
 #include "../output_handlers/feedback_control.h"
+#include <Wire.h>
 
-// TODO: Add SparkFun u-blox library include
-// #include "SparkFun_u-blox_GNSS_Arduino_Library.h"
-// static SFE_UBLOX_GNSS gps;
+// SparkFun u-blox library
+#include "SparkFun_u-blox_GNSS_Arduino_Library.h"
+static SFE_UBLOX_GNSS gps;
 
 TestStatus GPSTest::runTest() {
     TestStatus status = {true, true, false, nullptr};
@@ -116,70 +117,61 @@ bool GPSTest::detect() {
 }
 
 bool GPSTest::initialize() {
-    // TODO: Implement with SparkFun u-blox library
-    // 
-    // if (!gps.begin(GPS_SERIAL)) {
-    //     return false;
-    // }
-    // 
-    // // Configure for navigation
-    // gps.setNavigationFrequency(1);  // 1 Hz updates
-    // gps.setAutoPVT(true);  // Auto get position/velocity/time
-    // 
-    // return true;
-    //
+    // Check if GPS is on I2C (address 0x42)
+    if (TestUtils::isI2CDevicePresent(GPS_I2C_ADDR)) {
+        // Initialize GPS on I2C
+        if (!gps.begin(Wire, GPS_I2C_ADDR)) {
+            Serial.println("  Failed to initialize GPS on I2C");
+            return false;
+        }
+        Serial.println("  GPS initialized on I2C (0x42)");
+    } else {
+        // Try UART initialization
+        if (!gps.begin(GPS_SERIAL)) {
+            Serial.println("  Failed to initialize GPS on UART");
+            return false;
+        }
+        Serial.println("  GPS initialized on UART (Serial1)");
+    }
     
-    // Detect GPS presence
-    return detect();
+    // Configure for navigation
+    gps.setNavigationFrequency(1);  // 1 Hz updates
+    gps.setAutoPVT(true);  // Auto get position/velocity/time
+    
+    return true;
 }
 
 bool GPSTest::waitForFix(uint32_t timeout_ms) {
-    // TODO: Implement with SparkFun library
-    // 
-    // uint32_t start = millis();
-    // while (millis() - start < timeout_ms) {
-    //     if (gps.getPVT()) {
-    //         if (gps.getFixType() >= 2) {  // 2D or better
-    //             return true;
-    //         }
-    //     }
-    //     delay(100);
-    // }
-    // return false;
-    
-    // Placeholder - always times out (no actual GPS connected in sim)
     uint32_t start = millis();
     while (millis() - start < timeout_ms) {
+        if (gps.getPVT()) {
+            uint8_t fix_type = gps.getFixType();
+            if (fix_type >= 2) {  // 2D or better (2=2D, 3=3D, 4=GNSS+DR)
+                Serial.print("  GPS fix acquired (type ");
+                Serial.print(fix_type);
+                Serial.println(")");
+                return true;
+            }
+        }
         delay(100);
     }
     return false;
 }
 
 bool GPSTest::readPosition(float& latitude, float& longitude, float& altitude) {
-    // TODO: Implement with SparkFun library
-    // 
-    // if (!gps.getPVT()) {
-    //     return false;
-    // }
-    // 
-    // latitude = gps.getLatitude() / 10000000.0f;
-    // longitude = gps.getLongitude() / 10000000.0f;
-    // altitude = gps.getAltitude() / 1000.0f;
-    // 
-    // return true;
+    if (!gps.getPVT()) {
+        return false;
+    }
     
-    // Placeholder
-    latitude = 40.7128f;   // New York
-    longitude = -74.0060f;
-    altitude = 10.0f;
+    // Get position data (values are in degrees * 10^7 for lat/lon, mm for altitude)
+    latitude = gps.getLatitude() / 10000000.0f;
+    longitude = gps.getLongitude() / 10000000.0f;
+    altitude = gps.getAltitude() / 1000.0f;  // Convert mm to meters
+    
     return true;
 }
 
 int GPSTest::getSatelliteCount() {
-    // TODO: Implement with SparkFun library
-    // return gps.getSIV();  // Get number of satellites in view
-    
-    // Placeholder
-    return 12;
+    return gps.getSIV();  // Get number of satellites in view
 }
 
