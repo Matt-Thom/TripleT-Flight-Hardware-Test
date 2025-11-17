@@ -7,10 +7,10 @@
 #include "../test_utils.h"
 #include "../output_handlers/serial_output.h"
 #include "../output_handlers/feedback_control.h"
+#include "MS5611.h"
 
-// TODO: Add Rob Tillaart MS5611 library include
-// #include "MS5611.h"
-// static MS5611 ms5611(MS5611_ADDRESS_HIGH);
+// Rob Tillaart MS5611 library - will be reinitialized with detected address
+static MS5611* ms5611_ptr = nullptr;
 
 TestStatus BarometerTest::runTest(uint8_t i2c_address) {
     TestStatus status = {true, true, false, nullptr};
@@ -120,35 +120,46 @@ bool BarometerTest::detect(uint8_t& address) {
 }
 
 bool BarometerTest::initialize(uint8_t address) {
-    // TODO: Implement with Rob Tillaart MS5611 library
-    // 
-    // ms5611.begin(address);
-    // return ms5611.read();  // Do initial read
-    //
-    return TestUtils::isI2CDevicePresent(address);
-}
-
-bool BarometerTest::readPressure(float& pressure_pa) {
-    // TODO: Implement with MS5611 library
-    // int result = ms5611.read();
-    // if (result == MS5611_READ_OK) {
-    //     pressure_pa = ms5611.getPressure();
-    //     return true;
-    // }
-    // return false;
+    // Create MS5611 object with detected address
+    if (ms5611_ptr != nullptr) {
+        delete ms5611_ptr;
+    }
+    ms5611_ptr = new MS5611(address);
     
-    // Placeholder - sea level pressure
-    pressure_pa = 101325.0f;
+    if (!ms5611_ptr->begin()) {
+        Serial.println("  MS5611 begin() failed");
+        return false;
+    }
+    
+    // Set oversampling for better accuracy
+    ms5611_ptr->setOversampling(OSR_ULTRA_HIGH);
+    
+    // Do initial read to verify communication
+    int result = ms5611_ptr->read();
+    if (result != MS5611_READ_OK) {
+        Serial.print("  MS5611 initial read failed, result: ");
+        Serial.println(result);
+        return false;
+    }
+    
     return true;
 }
 
-bool BarometerTest::readTemperature(float& temp_c) {
-    // TODO: Implement with MS5611 library
-    // temp_c = ms5611.getTemperature();
-    // return true;
+bool BarometerTest::readPressure(float& pressure_pa) {
+    if (ms5611_ptr == nullptr) return false;
     
-    // Placeholder
-    temp_c = 22.5f;
+    int result = ms5611_ptr->read();
+    if (result == MS5611_READ_OK) {
+        pressure_pa = ms5611_ptr->getPressure();
+        return true;
+    }
+    return false;
+}
+
+bool BarometerTest::readTemperature(float& temp_c) {
+    if (ms5611_ptr == nullptr) return false;
+    
+    temp_c = ms5611_ptr->getTemperature();
     return true;
 }
 

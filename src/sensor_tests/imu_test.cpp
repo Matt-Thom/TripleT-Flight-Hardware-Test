@@ -7,10 +7,10 @@
 #include "../test_utils.h"
 #include "../output_handlers/serial_output.h"
 #include "../output_handlers/feedback_control.h"
+#include "ICM_20948.h"
 
-// Global ICM20948 object - will be initialized if sensor is detected
-// Note: SparkFun_ICM_20948 library required
-// static ICM_20948_I2C imu;
+// SparkFun ICM-20948 library
+static ICM_20948_I2C imu;
 
 TestStatus IMUTest::runTest(uint8_t i2c_address) {
     TestStatus status = {true, true, false, nullptr};
@@ -131,67 +131,56 @@ bool IMUTest::detect(uint8_t& address) {
 }
 
 bool IMUTest::initialize(uint8_t address) {
-    // TODO: Implement with SparkFun_ICM_20948 library
-    // Example code structure:
-    // 
-    // #include "SparkFun_ICM_20948_Arduino_Library.h"
-    // 
-    // static ICM_20948_I2C imu;
-    // imu.begin(address);
-    // imu.enableAccel(true);
-    // imu.enableGyro(true);
-    // imu.enableMag(true);
-    // return imu.dataReady();
-    //
-    // For now, return true if device is present on I2C bus
-    return TestUtils::isI2CDevicePresent(address);
+    Wire.begin();
+    
+    bool initialized = (imu.begin(Wire, address) == ICM_20948_Stat_Ok);
+    if (!initialized) {
+        Serial.println("  ICM-20948 begin() failed");
+        return false;
+    }
+    
+    // Wait for sensor to stabilize
+    delay(100);
+    
+    // Check if data is ready
+    if (!imu.dataReady()) {
+        Serial.println("  ICM-20948 data not ready");
+        return false;
+    }
+    
+    return true;
 }
 
 bool IMUTest::readAccelerometer(float& x, float& y, float& z) {
-    // TODO: Implement with SparkFun library
-    // Example:
-    // if (imu.dataReady()) {
-    //     imu.getAGMT();
-    //     x = imu.accX();
-    //     y = imu.accY();
-    //     z = imu.accZ();
-    //     return true;
-    // }
-    // return false;
+    if (!imu.dataReady()) {
+        return false;
+    }
     
-    // Placeholder - reads are simulated
-    // Remove when real library is integrated
-    x = 0.05f;
-    y = -0.02f;
-    z = 0.98f;
+    // getAGMT() returns struct, check status separately
+    imu.getAGMT();
+    
+    // Convert from raw to G (ICM-20948 returns data in raw units)
+    // For 2G scale: 16384 LSB/g
+    x = imu.accX() / 16384.0f;
+    y = imu.accY() / 16384.0f;
+    z = imu.accZ() / 16384.0f;
+    
     return true;
 }
 
 bool IMUTest::readGyroscope(float& x, float& y, float& z) {
-    // TODO: Implement with SparkFun library
-    // x = imu.gyrX();
-    // y = imu.gyrY();
-    // z = imu.gyrZ();
-    // return true;
-    
-    // Placeholder
-    x = 1.2f;
-    y = -0.8f;
-    z = 0.3f;
+    // Data already fetched by readAccelerometer() call to getAGMT()
+    x = imu.gyrX();
+    y = imu.gyrY();
+    z = imu.gyrZ();
     return true;
 }
 
 bool IMUTest::readMagnetometer(float& x, float& y, float& z) {
-    // TODO: Implement with SparkFun library
-    // x = imu.magX();
-    // y = imu.magY();
-    // z = imu.magZ();
-    // return true;
-    
-    // Placeholder
-    x = 45.0f;
-    y = 32.0f;
-    z = -18.0f;
+    // Data already fetched by readAccelerometer() call to getAGMT()
+    x = imu.magX();
+    y = imu.magY();
+    z = imu.magZ();
     return true;
 }
 

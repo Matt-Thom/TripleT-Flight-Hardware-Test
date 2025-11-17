@@ -7,10 +7,10 @@
 #include "../test_utils.h"
 #include "../output_handlers/serial_output.h"
 #include "../output_handlers/feedback_control.h"
+#include "SparkFun_KX13X.h"
 
-// TODO: Add SparkFun KX13X library include when available
-// #include "SparkFun_KX13X_Arduino_Library.h"
-// static QwiicAccelerometer accel;
+// SparkFun KX13X library
+static SparkFun_KX134 accel;
 
 TestStatus AccelerometerTest::runTest(uint8_t i2c_address) {
     TestStatus status = {true, true, false, nullptr};
@@ -99,29 +99,36 @@ bool AccelerometerTest::detect(uint8_t& address) {
 }
 
 bool AccelerometerTest::initialize(uint8_t address) {
-    // TODO: Implement with SparkFun KX13X library
-    // 
-    // accel.begin(address);
-    // accel.setRange(RANGE_16_G);  // Set to 16G range
-    // return true;
-    //
-    return TestUtils::isI2CDevicePresent(address);
+    Wire.begin();
+    
+    if (!accel.begin(Wire, address)) {
+        Serial.println("  KX134 begin() failed");
+        return false;
+    }
+    
+    // Set to 16G range for high-G applications
+    if (!accel.setRange(SFE_KX134_RANGE16G)) {
+        Serial.println("  KX134 setRange() failed");
+        return false;
+    }
+    
+    delay(100);  // Wait for sensor to stabilize
+    
+    return true;
 }
 
 bool AccelerometerTest::readAcceleration(float& x, float& y, float& z) {
-    // TODO: Implement with SparkFun library
-    // if (accel.dataReady()) {
-    //     x = accel.getX();
-    //     y = accel.getY();
-    //     z = accel.getZ();
-    //     return true;
-    // }
-    // return false;
+    if (!accel.dataReady()) {
+        return false;
+    }
     
-    // Placeholder
-    x = 0.02f;
-    y = -0.01f;
-    z = 1.00f;
+    outputData accelData;
+    accel.getAccelData(&accelData);
+    
+    x = accelData.xData;
+    y = accelData.yData;
+    z = accelData.zData;
+    
     return true;
 }
 
