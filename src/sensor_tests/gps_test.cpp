@@ -149,24 +149,44 @@ bool GPSTest::initialize() {
 
 bool GPSTest::waitForFix(uint32_t timeout_ms) {
     uint32_t start = millis();
+    int check_count = 0;
+    
     while (millis() - start < timeout_ms) {
         if (gps.getPVT()) {
             uint8_t fix_type = gps.getFixType();
+            check_count++;
+            
             if (fix_type >= 2) {  // 2D or better (2=2D, 3=3D, 4=GNSS+DR)
                 Serial.print("  GPS fix acquired (type ");
                 Serial.print(fix_type);
-                Serial.println(")");
+                Serial.print(") after ");
+                Serial.print((millis() - start) / 1000);
+                Serial.println(" seconds");
                 return true;
+            }
+            
+            // Show progress every 5 seconds
+            if (check_count % 50 == 0) {
+                Serial.print("  Still waiting for fix... (");
+                Serial.print((millis() - start) / 1000);
+                Serial.print("s elapsed, fix type: ");
+                Serial.print(fix_type);
+                Serial.println(")");
             }
         }
         delay(100);
     }
+    
+    Serial.print("  GPS fix timeout after ");
+    Serial.print(timeout_ms / 1000);
+    Serial.println(" seconds");
     return false;
 }
 
 bool GPSTest::readPosition(float& latitude, float& longitude, float& altitude) {
-    // Try multiple times to get fresh PVT data (GPS may have fix but data not ready)
-    for (int attempt = 0; attempt < 10; attempt++) {
+    // Try many times to get fresh PVT data (GPS may take a while to get fresh data)
+    // User reported needing up to 30 minutes for first fix - be very patient!
+    for (int attempt = 0; attempt < 50; attempt++) {  // 50 attempts x 200ms = 10 seconds
         if (gps.getPVT()) {
             // Get position data (values are in degrees * 10^7 for lat/lon, mm for altitude)
             latitude = gps.getLatitude() / 10000000.0f;
@@ -175,13 +195,16 @@ bool GPSTest::readPosition(float& latitude, float& longitude, float& altitude) {
             
             // Verify we got valid data (not all zeros)
             if (latitude != 0.0f || longitude != 0.0f) {
+                Serial.print("  Position acquired after ");
+                Serial.print(attempt + 1);
+                Serial.println(" attempts");
                 return true;
             }
         }
-        delay(100);  // Wait for GPS to populate data
+        delay(200);  // Wait longer for GPS to populate data
     }
     
-    Serial.println("  Debug: getPVT() failed or returned zero coordinates");
+    Serial.println("  Debug: getPVT() failed or returned zero coordinates after 50 attempts");
     return false;
 }
 

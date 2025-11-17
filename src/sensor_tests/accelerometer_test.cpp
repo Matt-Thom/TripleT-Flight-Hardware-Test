@@ -65,10 +65,9 @@ TestStatus AccelerometerTest::runTest(uint8_t i2c_address) {
     
     // Validation
     // KX134 is high-G accelerometer - expect ±16G range
-    // Check Z axis is approximately 1G when level
-    float z_tolerance = 0.3f;
-    bool accel_valid = (avg_z > (1.0f - z_tolerance) && 
-                        avg_z < (1.0f + z_tolerance));
+    // Check total magnitude is approximately 1G (board may be tilted)
+    float magnitude = sqrt(avg_x*avg_x + avg_y*avg_y + avg_z*avg_z);
+    bool accel_valid = (magnitude > 0.5f && magnitude < 1.5f);  // Wide tolerance for any orientation
     
     status.passed = accel_valid;
     

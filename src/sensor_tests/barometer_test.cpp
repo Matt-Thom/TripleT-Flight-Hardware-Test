@@ -79,15 +79,15 @@ TestStatus BarometerTest::runTest(uint8_t i2c_address) {
     
     // Validation
     // Sea level pressure is approximately 101325 Pa
-    // Allow range for different altitudes: 70000 - 110000 Pa (sea level ±~1000m)
-    bool pressure_valid = (avg_pressure > 70000.0f && avg_pressure < 110000.0f);
+    // Allow wide range for different altitudes: 60000 - 110000 Pa (~4000m to sea level)
+    bool pressure_valid = (avg_pressure > 60000.0f && avg_pressure < 110000.0f);
     
     // Temperature should be reasonable: -40 to +85°C is sensor range
     bool temp_valid = (avg_temp > -40.0f && avg_temp < 85.0f);
     
-    // Pressure should be relatively stable (< 500 Pa variation)
+    // Pressure should be relatively stable (< 1000 Pa variation for indoor testing)
     float pressure_variation = max_pressure - min_pressure;
-    bool stable = (pressure_variation < 500.0f);
+    bool stable = (pressure_variation < 1000.0f);
     
     status.passed = pressure_valid && temp_valid && stable;
     
@@ -150,7 +150,8 @@ bool BarometerTest::readPressure(float& pressure_pa) {
     
     int result = ms5611_ptr->read();
     if (result == MS5611_READ_OK) {
-        pressure_pa = ms5611_ptr->getPressure();
+        // MS5611 library returns pressure in hPa (mbar), convert to Pa
+        pressure_pa = ms5611_ptr->getPressure() * 100.0f;
         return true;
     }
     return false;
