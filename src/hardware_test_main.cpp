@@ -139,10 +139,11 @@ void runInitialTestPass() {
         Serial.println();
     }
     
-    // Test Servo Actuators
-    if (detected_hw.servos_detected) {
-        TestStatus status = IOTest::runServoTest();
-        test_state_machine.setComponentStatus(COMP_SERVO_1, status);
+    // Test general I/O (LED, Buzzer, Servos)
+    if (detected_hw.servos_detected) { // Using servos_detected as a proxy for all I/O
+        TestStatus status = IOTest::runIOTest();
+        // Store the collective I/O test status under a representative component
+        test_state_machine.setComponentStatus(COMP_SERVO_1, status); 
         Serial.println();
     }
     

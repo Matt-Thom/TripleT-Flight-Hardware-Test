@@ -27,25 +27,41 @@ void MenuSystem::run(StateMachine& state_machine) {
                 handleTestIndividual(state_machine);
                 break;
             case 3:
-                handleStressTest(state_machine);
+                handleLongFormTest(state_machine);
                 break;
             case 4:
-                handleViewReport();
+                handleStressTest(state_machine);
                 break;
             case 5:
-                handleGenerateReport();
+                handleViewReport();
                 break;
             case 6:
+                handleGenerateReport();
+                break;
+            case 7:
                 handleExit();
                 return;
             default:
-                Serial.println("Invalid choice. Please select 1-6.");
+                Serial.println("Invalid choice. Please select 1-7.");
         }
     }
 }
 
 void MenuSystem::displayMenu() {
-    SerialOutput::printMenu();
+    Serial.println();
+    Serial.println("╔════════════════════════════════════════════════════╗");
+    Serial.println("║       HARDWARE TEST - INTERACTIVE MENU             ║");
+    Serial.println("╚════════════════════════════════════════════════════╝");
+    Serial.println();
+    Serial.println("  1. Re-run ALL tests");
+    Serial.println("  2. Test Individual Component (Quick)");
+    Serial.println("  3. Run Long-Form Test");
+    Serial.println("  4. Stress Test (continuous)");
+    Serial.println("  5. View Last Report");
+    Serial.println("  6. Generate New Report");
+    Serial.println("  7. Exit to Completion");
+    Serial.println();
+    Serial.print("Choice [1-7]: ");
 }
 
 int MenuSystem::getMenuChoice() {
@@ -116,9 +132,9 @@ void MenuSystem::handleRunAllTests(StateMachine& state_machine) {
         Serial.println();
     }
     
-    // Test Servo Actuators
-    if (detected_hw.servos_detected) {
-        TestStatus status = IOTest::runServoTest();
+    // Test General I/O
+    if (detected_hw.servos_detected) { // Using servos_detected as a proxy for all I/O
+        TestStatus status = IOTest::runIOTest();
         test_state_machine.setComponentStatus(COMP_SERVO_1, status);
         Serial.println();
     }
@@ -136,10 +152,10 @@ void MenuSystem::handleRunAllTests(StateMachine& state_machine) {
     Serial.println();
 }
 
-void MenuSystem::handleTestIndividual(StateMachine& state_machine) {
+void MenuSystem::handleTestIndividual(StateMachine& /*state_machine*/) {
     Serial.println();
     SerialOutput::printSeparator();
-    Serial.println("Individual Component Testing");
+    Serial.println("Individual Component Testing (Quick)");
     Serial.println("Available Components:");
     SerialOutput::printSeparator();
     
@@ -148,13 +164,11 @@ void MenuSystem::handleTestIndividual(StateMachine& state_machine) {
     Serial.println("  3. MS5611 Barometer");
     Serial.println("  4. u-blox GPS");
     Serial.println("  5. SD Card");
-    Serial.println("  6. NeoPixel LEDs");
-    Serial.println("  7. Buzzer");
-    Serial.println("  8. Pyro Channels");
-    Serial.println("  9. Servo Actuators");
+    Serial.println("  6. Pyro Channels");
+    Serial.println("  7. General I/O (LED, Buzzer, Servos)");
     Serial.println("  0. Back to Menu");
     Serial.println();
-    Serial.print("Select component [0-9]: ");
+    Serial.print("Select component [0-7]: ");
     
     // Wait for input
     while (!Serial.available()) {
@@ -190,30 +204,12 @@ void MenuSystem::handleTestIndividual(StateMachine& state_machine) {
             SDCardTest::runTest();
             break;
         case 6:
-            Serial.println("Selected: NeoPixel LEDs");
-            FeedbackControl::ledRed();
-            delay(200);
-            FeedbackControl::ledGreen();
-            delay(200);
-            FeedbackControl::ledBlue();
-            delay(200);
-            FeedbackControl::ledOff();
-            Serial.println("✓ NeoPixel test complete");
-            break;
-        case 7:
-            Serial.println("Selected: Buzzer");
-            FeedbackControl::beepPass();
-            delay(100);
-            FeedbackControl::beepFail();
-            Serial.println("✓ Buzzer test complete");
-            break;
-        case 8:
             Serial.println("Selected: Pyro Channels");
             IOTest::runPyroTest();
             break;
-        case 9:
-            Serial.println("Selected: Servo Actuators");
-            IOTest::runServoTest();
+        case 7:
+            Serial.println("Selected: General I/O");
+            IOTest::runIOTest();
             break;
         case 0:
             Serial.println("Returning to main menu...");
@@ -223,6 +219,58 @@ void MenuSystem::handleTestIndividual(StateMachine& state_machine) {
             return;
     }
     
+    Serial.println();
+    delay(1000);
+}
+
+void MenuSystem::handleLongFormTest(StateMachine& /*state_machine*/) {
+    Serial.println();
+    SerialOutput::printSeparator();
+    Serial.println("Long-Form Component Testing");
+    Serial.println("Available Components:");
+    SerialOutput::printSeparator();
+    
+    Serial.println("  1. u-blox GPS (15 minute fix attempt)");
+    Serial.println("  2. ICM-20948 IMU (60 second data stream)");
+    Serial.println("  3. KX134 Accelerometer (60 second data stream)");
+    Serial.println("  4. MS5611 Barometer (60 second data stream)");
+    Serial.println("  0. Back to Menu");
+    Serial.println();
+    Serial.print("Select component [0-4]: ");
+
+    while (!Serial.available()) {
+        delay(10);
+    }
+    
+    int component = Serial.read() - '0';
+    Serial.println(component);
+    Serial.println();
+
+    switch (component) {
+        case 1:
+            Serial.println("Selected: Long-Form GPS Test");
+            GPSTest::runLongTest();
+            break;
+        case 2:
+            Serial.println("Selected: Long-Form IMU Test");
+            IMUTest::runLongTest(ICM20948_ADDR_PRIMARY);
+            break;
+        case 3:
+            Serial.println("Selected: Long-Form Accelerometer Test");
+            AccelerometerTest::runLongTest(KX134_ADDR_PRIMARY);
+            break;
+        case 4:
+            Serial.println("Selected: Long-Form Barometer Test");
+            BarometerTest::runLongTest(MS5611_ADDR_PRIMARY);
+            break;
+        case 0:
+            Serial.println("Returning to main menu...");
+            return;
+        default:
+            Serial.println("Invalid selection");
+            return;
+    }
+
     Serial.println();
     delay(1000);
 }
@@ -388,40 +436,45 @@ void MenuSystem::handleGenerateReport() {
         // Get live sensor data
         Serial.println();
         Serial.println("**Current Readings:**");
-        float ax, ay, az, gx, gy, gz, mx, my, mz;
-        if (IMUTest::readAccelerometer(ax, ay, az)) {
-            IMUTest::readGyroscope(gx, gy, gz);
-            IMUTest::readMagnetometer(mx, my, mz);
-            
-            Serial.print("- Accelerometer: X=");
-            Serial.print(ax, 3);
-            Serial.print("G, Y=");
-            Serial.print(ay, 3);
-            Serial.print("G, Z=");
-            Serial.print(az, 3);
-            Serial.println("G");
-            
-            Serial.print("- Gyroscope: X=");
-            Serial.print(gx, 2);
-            Serial.print("°/s, Y=");
-            Serial.print(gy, 2);
-            Serial.print("°/s, Z=");
-            Serial.print(gz, 2);
-            Serial.println("°/s");
-            
-            Serial.print("- Magnetometer: X=");
-            Serial.print(mx, 2);
-            Serial.print("µT, Y=");
-            Serial.print(my, 2);
-            Serial.print("µT, Z=");
-            Serial.print(mz, 2);
-            Serial.println("µT");
-            
-            float accel_mag = sqrt(ax*ax + ay*ay + az*az);
-            Serial.print("- Acceleration Magnitude: ");
-            Serial.print(accel_mag, 3);
-            Serial.println("G (orientation-independent)");
-        }
+        // Use the static variables that hold the last test results
+        float ax = IMUTest::last_accel_x;
+        float ay = IMUTest::last_accel_y;
+        float az = IMUTest::last_accel_z;
+        float gx = IMUTest::last_gyro_x;
+        float gy = IMUTest::last_gyro_y;
+        float gz = IMUTest::last_gyro_z;
+        float mx = IMUTest::last_mag_x;
+        float my = IMUTest::last_mag_y;
+        float mz = IMUTest::last_mag_z;
+
+        Serial.print("- Accelerometer: X=");
+        Serial.print(ax, 3);
+        Serial.print("G, Y=");
+        Serial.print(ay, 3);
+        Serial.print("G, Z=");
+        Serial.print(az, 3);
+        Serial.println("G");
+        
+        Serial.print("- Gyroscope: X=");
+        Serial.print(gx, 2);
+        Serial.print("°/s, Y=");
+        Serial.print(gy, 2);
+        Serial.print("°/s, Z=");
+        Serial.print(gz, 2);
+        Serial.println("°/s");
+        
+        Serial.print("- Magnetometer: X=");
+        Serial.print(mx, 2);
+        Serial.print("µT, Y=");
+        Serial.print(my, 2);
+        Serial.print("µT, Z=");
+        Serial.print(mz, 2);
+        Serial.println("µT");
+        
+        float accel_mag = sqrt(ax*ax + ay*ay + az*az);
+        Serial.print("- Acceleration Magnitude: ");
+        Serial.print(accel_mag, 3);
+        Serial.println("G (orientation-independent)");
         Serial.println();
     }
     
@@ -436,22 +489,23 @@ void MenuSystem::handleGenerateReport() {
         
         Serial.println();
         Serial.println("**Current Readings:**");
-        float x, y, z;
-        if (AccelerometerTest::readAcceleration(x, y, z)) {
-            Serial.print("- Acceleration: X=");
-            Serial.print(x, 3);
-            Serial.print("G, Y=");
-            Serial.print(y, 3);
-            Serial.print("G, Z=");
-            Serial.print(z, 3);
-            Serial.println("G");
-            
-            float mag = sqrt(x*x + y*y + z*z);
-            Serial.print("- Magnitude: ");
-            Serial.print(mag, 3);
-            Serial.println("G (orientation-independent)");
-            Serial.println("- Range: ±16G");
-        }
+        float x = AccelerometerTest::last_x;
+        float y = AccelerometerTest::last_y;
+        float z = AccelerometerTest::last_z;
+
+        Serial.print("- Acceleration: X=");
+        Serial.print(x, 3);
+        Serial.print("G, Y=");
+        Serial.print(y, 3);
+        Serial.print("G, Z=");
+        Serial.print(z, 3);
+        Serial.println("G");
+        
+        float mag = sqrt(x*x + y*y + z*z);
+        Serial.print("- Magnitude: ");
+        Serial.print(mag, 3);
+        Serial.println("G (orientation-independent)");
+        Serial.println("- Range: ±16G");
         Serial.println();
     }
     
@@ -466,23 +520,23 @@ void MenuSystem::handleGenerateReport() {
         
         Serial.println();
         Serial.println("**Current Readings:**");
-        float pressure, temp;
-        if (BarometerTest::readPressure(pressure) && BarometerTest::readTemperature(temp)) {
-            Serial.print("- Pressure: ");
-            Serial.print(pressure, 2);
-            Serial.print(" Pa (");
-            Serial.print(pressure / 100.0f, 2);
-            Serial.println(" mbar)");
-            
-            Serial.print("- Temperature: ");
-            Serial.print(temp, 2);
-            Serial.println(" °C");
-            
-            float altitude = BarometerTest::calculateAltitude(pressure);
-            Serial.print("- Calculated Altitude: ");
-            Serial.print(altitude, 2);
-            Serial.println(" m (sea level ref)");
-        }
+        float pressure = BarometerTest::last_pressure_pa;
+        float temp = BarometerTest::last_temp_c;
+
+        Serial.print("- Pressure: ");
+        Serial.print(pressure, 2);
+        Serial.print(" Pa (");
+        Serial.print(pressure / 100.0f, 2);
+        Serial.println(" mbar)");
+        
+        Serial.print("- Temperature: ");
+        Serial.print(temp, 2);
+        Serial.println(" °C");
+        
+        float altitude = BarometerTest::calculateAltitude(pressure);
+        Serial.print("- Calculated Altitude: ");
+        Serial.print(altitude, 2);
+        Serial.println(" m (sea level ref)");
         Serial.println();
     }
     

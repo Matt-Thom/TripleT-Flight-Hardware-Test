@@ -1,6 +1,6 @@
 /**
  * @file io_test.h
- * @brief Digital I/O testing (Pyro, Servo, etc.)
+ * @brief Digital I/O testing (Pyro, Servo, LED, Buzzer)
  */
 
 #ifndef IO_TEST_H
@@ -17,16 +17,19 @@ public:
     static TestStatus runPyroTest();
     
     /**
-     * @brief Run servo PWM test
+     * @brief Run tests for all simple I/O (LED, Buzzer, Servos)
      */
-    static TestStatus runServoTest();
+    static TestStatus runIOTest();
 
 private:
     IOTest();  // Utility class
     
     static bool testPyroChannel(int pin, const char* name);
-    static bool testServoPWM(int pin, const char* name);
+    
+    // Helper functions for the I/O test
+    static void testNeopixels();
+    static void testBuzzer();
+    static void testServos();
 };
 
 #endif  // IO_TEST_H
-

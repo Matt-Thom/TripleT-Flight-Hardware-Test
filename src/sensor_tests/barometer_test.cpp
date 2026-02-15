@@ -9,6 +9,10 @@
 #include "../output_handlers/feedback_control.h"
 #include "MS5611.h"
 
+// Define static variables for last readings
+float BarometerTest::last_pressure_pa = 0;
+float BarometerTest::last_temp_c = 0;
+
 // Rob Tillaart MS5611 library - will be reinitialized with detected address
 static MS5611* ms5611_ptr = nullptr;
 
@@ -35,9 +39,10 @@ TestStatus BarometerTest::runTest(uint8_t i2c_address) {
     int valid_samples = 0;
     
     for (int i = 0; i < MS5611_SAMPLE_COUNT; i++) {
-        float pressure, temp;
-        
-        if (readPressure(pressure) && readTemperature(temp)) {
+        if (ms5611_ptr->read() == MS5611_READ_OK) {
+            float pressure = ms5611_ptr->getPressure() * 100.0f; // Convert hPa to Pa
+            float temp = ms5611_ptr->getTemperature();
+
             avg_pressure += pressure;
             avg_temp += temp;
             if (pressure < min_pressure) min_pressure = pressure;
@@ -60,6 +65,10 @@ TestStatus BarometerTest::runTest(uint8_t i2c_address) {
     avg_pressure /= valid_samples;
     avg_temp /= valid_samples;
     float altitude = calculateAltitude(avg_pressure);
+
+    // Store for reporting
+    last_pressure_pa = avg_pressure;
+    last_temp_c = avg_temp;
     
     // Print results
     Serial.println();
@@ -91,6 +100,40 @@ TestStatus BarometerTest::runTest(uint8_t i2c_address) {
     status.passed = true;
     FeedbackControl::feedbackTestPass();
     
+    return status;
+}
+
+TestStatus BarometerTest::runLongTest(uint8_t i2c_address) {
+    TestStatus status = {true, true, false, nullptr};
+    
+    SerialOutput::printTestHeader("MS5611 (Long-Form Data Stream)");
+    
+    if (!initialize(i2c_address)) {
+        SerialOutput::printError("MS5611", "Initialization failed");
+        status.passed = false;
+        status.error_msg = "Initialization failed";
+        return status;
+    }
+    
+    Serial.println("  Streaming sensor data indefinitely...");
+    Serial.println("  You can stop the test at any time by sending a character over serial.");
+    
+    while (!Serial.available()) {
+        if (ms5611_ptr->read() == MS5611_READ_OK) {
+            float pressure = ms5611_ptr->getPressure() * 100.0f; // Convert hPa to Pa
+            float temp = ms5611_ptr->getTemperature();
+            Serial.print("Pressure(Pa):");
+            Serial.print(pressure, 2);
+            Serial.print(" | Temp(C):");
+            Serial.println(temp, 2);
+        }
+        delay(500);
+    }
+
+    while(Serial.read() != -1); // Clear serial buffer
+    Serial.println("\n  Test stopped by user.");
+    Serial.println("\n  Long-form Barometer test complete.");
+    status.passed = true;
     return status;
 }
 
@@ -131,25 +174,6 @@ bool BarometerTest::initialize(uint8_t address) {
         return false;
     }
     
-    return true;
-}
-
-bool BarometerTest::readPressure(float& pressure_pa) {
-    if (ms5611_ptr == nullptr) return false;
-    
-    int result = ms5611_ptr->read();
-    if (result == MS5611_READ_OK) {
-        // MS5611 library returns pressure in hPa (mbar), convert to Pa
-        pressure_pa = ms5611_ptr->getPressure() * 100.0f;
-        return true;
-    }
-    return false;
-}
-
-bool BarometerTest::readTemperature(float& temp_c) {
-    if (ms5611_ptr == nullptr) return false;
-    
-    temp_c = ms5611_ptr->getTemperature();
     return true;
 }
 

@@ -15,6 +15,11 @@ public:
      * @brief Run complete GPS test
      */
     static TestStatus runTest();
+
+    /**
+     * @brief Run a long-duration test to wait for a GPS fix.
+     */
+    static TestStatus runLongTest();
     
     /**
      * @brief Detect GPS on serial port

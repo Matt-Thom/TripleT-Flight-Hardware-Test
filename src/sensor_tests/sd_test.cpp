@@ -1,16 +1,18 @@
 /**
  * @file sd_test.cpp
- * @brief Implementation of SD Card testing
+ * @brief Implementation of SD Card testing using SdFat library.
  */
 
 #include "sd_test.h"
 #include "../test_utils.h"
 #include "../output_handlers/serial_output.h"
 #include "../output_handlers/feedback_control.h"
+#include <SdFat.h>
 
-// TODO: Add SdFat library include
-// #include "SdFat.h"
-// static SdFs sd;
+// SdFat object for the built-in SDIO port on Teensy 4.1
+static SdFs sd;
+#define SD_CONFIG SdioConfig(FIFO_SDIO)
+#define TEST_FILENAME "hw_test.txt"
 
 TestStatus SDCardTest::runTest() {
     TestStatus status = {true, true, false, nullptr};
@@ -18,18 +20,15 @@ TestStatus SDCardTest::runTest() {
     SerialOutput::printTestHeader("SD Card (SDIO)");
     FeedbackControl::feedbackTestStart();
     
-    // Initialize
     if (!initialize()) {
-        SerialOutput::printError("SD Card", "Initialization failed");
         status.passed = false;
-        status.error_msg = "Initialization failed";
+        // The error message is set inside initialize()
         FeedbackControl::feedbackTestFail();
         return status;
     }
     
     SerialOutput::printResult("SD Card", true, "Initialized");
     
-    // Test write
     if (!testFileWrite()) {
         SerialOutput::printError("SD Card", "Write test failed");
         status.passed = false;
@@ -40,7 +39,6 @@ TestStatus SDCardTest::runTest() {
     
     SerialOutput::printResult("SD Card", true, "Write successful");
     
-    // Test read
     if (!testFileRead()) {
         SerialOutput::printError("SD Card", "Read test failed");
         status.passed = false;
@@ -51,20 +49,17 @@ TestStatus SDCardTest::runTest() {
     
     SerialOutput::printResult("SD Card", true, "Read successful");
     
-    // Cleanup
     if (!testFileDelete()) {
-        // Not a critical failure - file was created and read
-        SerialOutput::printResult("SD Card", true, "Cleanup skipped");
+        SerialOutput::printError("SD Card", "File cleanup failed");
+        // This is not a critical failure, but should be noted.
     } else {
         SerialOutput::printResult("SD Card", true, "Cleanup successful");
     }
     
-    // Print results
-    Serial.println();
-    Serial.println("  SD Card Operations:");
+    Serial.println("\n  SD Card Operations Summary:");
+    Serial.println("  ✓ Filesystem initialized");
     Serial.println("  ✓ Write test passed");
     Serial.println("  ✓ Read test passed");
-    Serial.println("  ✓ Filesystem functional");
     
     status.passed = true;
     FeedbackControl::feedbackTestPass();
@@ -73,63 +68,96 @@ TestStatus SDCardTest::runTest() {
 }
 
 bool SDCardTest::initialize() {
-    // TODO: Implement with SdFat library
-    // 
-    // if (!sd.begin(SdSpiConfig(SD_CS_PIN, SHARED_SPI, SD_SCK_MHZ(50)))) {
-    //     return false;
-    // }
-    // 
-    // return sd.exists("/");
-    //
+    Serial.print("  Initializing SD card...");
+    if (!sd.begin(SD_CONFIG)) {
+        Serial.println(" fail");
+        uint8_t errorCode = sd.sdErrorCode();
+        if (errorCode == 0x17) {
+            SerialOutput::printError("SD Card", "Activation failed (Error 0x17).");
+            Serial.println("    This is a hardware issue. Check:");
+            Serial.println("    - SD card is inserted correctly.");
+            Serial.println("    - SD card is not damaged.");
+            Serial.println("    - Wiring to the SD slot is secure.");
+        } else {
+            SerialOutput::printError("SD Card", "sd.begin() failed.");
+            sd.initErrorPrint(&Serial);
+        }
+        return false;
+    }
+    Serial.println(" done.");
+
+    // Check if a card is actually present
+    if (sd.card()->type() == 0) {
+        SerialOutput::printError("SD Card", "No SD card detected.");
+        return false;
+    }
+
+    Serial.print("  Card type: ");
+    Serial.println(sd.card()->type());
     
-    // Placeholder
     return true;
 }
 
 bool SDCardTest::testFileWrite() {
-    // TODO: Implement with SdFat library
-    // 
-    // FsFile file = sd.open("/hw_test.txt", FILE_WRITE);
-    // if (!file) {
-    //     return false;
-    // }
-    // 
-    // file.println("TripleT Hardware Test");
-    // file.println(TestUtils::getTimestamp());
-    // file.close();
-    // 
-    // return true;
+    FsFile file;
+    const char* test_string = "TripleT Hardware Test OK";
+
+    if (!file.open(TEST_FILENAME, O_WRONLY | O_CREAT | O_TRUNC)) {
+        SerialOutput::printError("SD Card", "Failed to open file for writing.");
+        return false;
+    }
     
-    // Placeholder
+    file.println(test_string);
+    file.close();
+
     return true;
 }
 
 bool SDCardTest::testFileRead() {
-    // TODO: Implement with SdFat library
-    // 
-    // FsFile file = sd.open("/hw_test.txt", FILE_READ);
-    // if (!file) {
-    //     return false;
-    // }
-    // 
-    // char buffer[64];
-    // if (file.fgets(buffer, sizeof(buffer)) == nullptr) {
-    //     file.close();
-    //     return false;
-    // }
-    // 
-    // file.close();
-    // return true;
-    
-    // Placeholder
+    FsFile file;
+    char buffer[100] = {0};
+
+    if (!file.open(TEST_FILENAME, O_RDONLY)) {
+        SerialOutput::printError("SD Card", "Failed to open file for reading.");
+        return false;
+    }
+
+    int bytes_read = file.read(buffer, sizeof(buffer) - 1);
+    file.close();
+
+    if (bytes_read <= 0) {
+        SerialOutput::printError("SD Card", "Failed to read from file.");
+        return false;
+    }
+
+    // Trim newline characters for comparison
+    for (int i = strlen(buffer) - 1; i >= 0; i--) {
+        if (buffer[i] == '\r' || buffer[i] == '\n') {
+            buffer[i] = '\0';
+        } else {
+            break;
+        }
+    }
+
+    const char* expected_string = "TripleT Hardware Test OK";
+    if (strcmp(buffer, expected_string) != 0) {
+        SerialOutput::printError("SD Card", "Read data does not match written data.");
+        Serial.print("  Expected: '");
+        Serial.print(expected_string);
+        Serial.println("'");
+        Serial.print("  Got: '");
+        Serial.print(buffer);
+        Serial.println("'");
+        return false;
+    }
+
     return true;
 }
 
 bool SDCardTest::testFileDelete() {
-    // TODO: Implement with SdFat library
-    // return sd.remove("/hw_test.txt");
-    
-    // Placeholder
+    if (!sd.remove(TEST_FILENAME)) {
+        SerialOutput::printError("SD Card", "Failed to remove test file.");
+        return false;
+    }
     return true;
 }
-

@@ -9,6 +9,11 @@
 #include "../output_handlers/feedback_control.h"
 #include "ICM_20948.h"
 
+// Define static variables for last readings
+float IMUTest::last_accel_x = 0, IMUTest::last_accel_y = 0, IMUTest::last_accel_z = 0;
+float IMUTest::last_gyro_x = 0, IMUTest::last_gyro_y = 0, IMUTest::last_gyro_z = 0;
+float IMUTest::last_mag_x = 0, IMUTest::last_mag_y = 0, IMUTest::last_mag_z = 0;
+
 // SparkFun ICM-20948 library
 static ICM_20948_I2C imu;
 
@@ -35,29 +40,27 @@ TestStatus IMUTest::runTest(uint8_t i2c_address) {
     float avg_mag_x = 0, avg_mag_y = 0, avg_mag_z = 0;
     int valid_samples = 0;
     
-    for (int i = 0; i < ICM20948_SAMPLE_COUNT; i++) {
-        float ax, ay, az, gx, gy, gz, mx, my, mz;
-        
-        if (readAccelerometer(ax, ay, az)) {
-            avg_accel_x += ax;
-            avg_accel_y += ay;
-            avg_accel_z += az;
+    Serial.println("  Collecting samples...");
+    uint32_t start_time = millis();
+    while (valid_samples < ICM20948_SAMPLE_COUNT && millis() - start_time < ICM20948_TIMEOUT) {
+        if (imu.dataReady()) {
+            imu.getAGMT(); // Reads all sensor data at once
+
+            avg_accel_x += imu.accX();
+            avg_accel_y += imu.accY();
+            avg_accel_z += imu.accZ();
+
+            avg_gyro_x += imu.gyrX();
+            avg_gyro_y += imu.gyrY();
+            avg_gyro_z += imu.gyrZ();
+
+            avg_mag_x += imu.magX();
+            avg_mag_y += imu.magY();
+            avg_mag_z += imu.magZ();
+            
             valid_samples++;
         }
-        
-        if (readGyroscope(gx, gy, gz)) {
-            avg_gyro_x += gx;
-            avg_gyro_y += gy;
-            avg_gyro_z += gz;
-        }
-        
-        if (readMagnetometer(mx, my, mz)) {
-            avg_mag_x += mx;
-            avg_mag_y += my;
-            avg_mag_z += mz;
-        }
-        
-        delay(50);
+        delay(ICM20948_ACQUISITION_DELAY);
     }
     
     if (valid_samples == 0) {
@@ -72,13 +75,24 @@ TestStatus IMUTest::runTest(uint8_t i2c_address) {
     avg_accel_x /= valid_samples;
     avg_accel_y /= valid_samples;
     avg_accel_z /= valid_samples;
-    avg_gyro_x /= ICM20948_SAMPLE_COUNT;
-    avg_gyro_y /= ICM20948_SAMPLE_COUNT;
-    avg_gyro_z /= ICM20948_SAMPLE_COUNT;
-    avg_mag_x /= ICM20948_SAMPLE_COUNT;
-    avg_mag_y /= ICM20948_SAMPLE_COUNT;
-    avg_mag_z /= ICM20948_SAMPLE_COUNT;
+    avg_gyro_x /= valid_samples;
+    avg_gyro_y /= valid_samples;
+    avg_gyro_z /= valid_samples;
+    avg_mag_x /= valid_samples;
+    avg_mag_y /= valid_samples;
+    avg_mag_z /= valid_samples;
     
+    // Store the averaged values in the static variables for reporting
+    last_accel_x = avg_accel_x;
+    last_accel_y = avg_accel_y;
+    last_accel_z = avg_accel_z;
+    last_gyro_x = avg_gyro_x;
+    last_gyro_y = avg_gyro_y;
+    last_gyro_z = avg_gyro_z;
+    last_mag_x = avg_mag_x;
+    last_mag_y = avg_mag_y;
+    last_mag_z = avg_mag_z;
+
     // Print results
     Serial.println();
     SerialOutput::printReadings("Accelerometer", avg_accel_x, avg_accel_y, avg_accel_z, "G");
@@ -106,6 +120,47 @@ TestStatus IMUTest::runTest(uint8_t i2c_address) {
     return status;
 }
 
+TestStatus IMUTest::runLongTest(uint8_t i2c_address) {
+    TestStatus status = {true, true, false, nullptr};
+    
+    SerialOutput::printTestHeader("ICM-20948 (Long-Form Data Stream)");
+    
+    if (!initialize(i2c_address)) {
+        SerialOutput::printError("ICM-20948", "Initialization failed");
+        status.passed = false;
+        status.error_msg = "Initialization failed";
+        return status;
+    }
+    
+    Serial.println("  Streaming sensor data indefinitely...");
+    Serial.println("  You can stop the test at any time by sending a character over serial.");
+    
+    while (!Serial.available()) {
+        if (imu.dataReady()) {
+            imu.getAGMT();
+            Serial.print("A(G):");
+            Serial.print(imu.accX(), 2); Serial.print(",");
+            Serial.print(imu.accY(), 2); Serial.print(",");
+            Serial.print(imu.accZ(), 2);
+            Serial.print(" | G(°/s):");
+            Serial.print(imu.gyrX(), 2); Serial.print(",");
+            Serial.print(imu.gyrY(), 2); Serial.print(",");
+            Serial.print(imu.gyrZ(), 2);
+            Serial.print(" | M(µT):");
+            Serial.print(imu.magX(), 2); Serial.print(",");
+            Serial.print(imu.magY(), 2); Serial.print(",");
+            Serial.println(imu.magZ(), 2);
+        }
+        delay(250);
+    }
+
+    while(Serial.read() != -1); // Clear serial buffer
+    Serial.println("\n  Test stopped by user.");
+    Serial.println("\n  Long-form IMU test complete.");
+    status.passed = true;
+    return status;
+}
+
 bool IMUTest::detect(uint8_t& address) {
     bool primary = TestUtils::isI2CDevicePresent(ICM20948_ADDR_PRIMARY);
     if (primary) {
@@ -123,54 +178,19 @@ bool IMUTest::detect(uint8_t& address) {
 bool IMUTest::initialize(uint8_t address) {
     Wire.begin();
     
-    bool initialized = (imu.begin(Wire, address) == ICM_20948_Stat_Ok);
-    if (!initialized) {
-        Serial.println("  ICM-20948 begin() failed");
+    Serial.println("  Attempting to initialize ICM-20948...");
+    ICM_20948_Status_e init_status = imu.begin(Wire, address);
+
+    if (init_status != ICM_20948_Stat_Ok) {
+        Serial.print("  [ERROR] ICM-20948 begin() failed with error: ");
+        Serial.println(imu.statusString(init_status));
+        Serial.println("    This is likely a hardware issue. Check wiring, power, and pull-up resistors.");
         return false;
     }
     
-    // Wait for sensor to stabilize
-    delay(100);
-    
-    // Check if data is ready
-    if (!imu.dataReady()) {
-        Serial.println("  ICM-20948 data not ready");
-        return false;
-    }
-    
+    Serial.println("  ✓ ICM-20948 initialized successfully.");
     return true;
 }
 
-bool IMUTest::readAccelerometer(float& x, float& y, float& z) {
-    if (!imu.dataReady()) {
-        return false;
-    }
-    
-    // getAGMT() returns struct, check status separately
-    imu.getAGMT();
-    
-    // Convert from raw to G (ICM-20948 returns data in raw units)
-    // For 2G scale: 16384 LSB/g
-    x = imu.accX() / 16384.0f;
-    y = imu.accY() / 16384.0f;
-    z = imu.accZ() / 16384.0f;
-    
-    return true;
-}
 
-bool IMUTest::readGyroscope(float& x, float& y, float& z) {
-    // Data already fetched by readAccelerometer() call to getAGMT()
-    x = imu.gyrX();
-    y = imu.gyrY();
-    z = imu.gyrZ();
-    return true;
-}
-
-bool IMUTest::readMagnetometer(float& x, float& y, float& z) {
-    // Data already fetched by readAccelerometer() call to getAGMT()
-    x = imu.magX();
-    y = imu.magY();
-    z = imu.magZ();
-    return true;
-}
 

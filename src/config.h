@@ -62,20 +62,23 @@
 // SD Card (SDIO interface - Teensy 4.1 native)
 #define SD_CS_PIN BUILTIN_SDCARD
 
-// GPS Serial Port
-#define GPS_SERIAL Serial1
-#define GPS_BAUD 38400
+// GPS Configuration (SPI or I2C)
+#define GPS_USE_SPI 1           // 0 = I2C, 1 = SPI
+#define GPS_SPI_CS_PIN 10       // Chip select pin for SPI
+#define GPS_SPI_SPEED 4000000   // SPI clock speed (4MHz)
 
 // ============================================================================
 // SENSOR CONFIGURATION
 // ============================================================================
 
 // ICM-20948 9-DOF IMU
-#define ICM20948_SAMPLE_COUNT 10
+#define ICM20948_SAMPLE_COUNT 50
+#define ICM20948_ACQUISITION_DELAY 100 // ms
 #define ICM20948_TIMEOUT 2000  // ms
 
 // KX134 High-G Accelerometer
-#define KX134_SAMPLE_COUNT 10
+#define KX134_SAMPLE_COUNT 50
+#define KX134_ACQUISITION_DELAY 100 // ms
 #define KX134_TIMEOUT 2000  // ms
 
 // MS5611 Barometric Pressure
@@ -86,6 +89,7 @@
 #define GPS_SAMPLE_COUNT 3
 #define GPS_WARMUP_TIME 3000   // ms - time to acquire first fix
 #define GPS_TIMEOUT 5000       // ms per sample
+#define GPS_LONG_TEST_TIMEOUT 900000 // 15 minutes
 
 // ============================================================================
 // TEST CONFIGURATION

@@ -22,11 +22,18 @@ public:
     static bool detect(uint8_t& address);
     
     /**
-     * @brief Read sensor data (public for reporting)
+     * @brief Run a long-duration test to stream sensor data.
      */
-    static bool readPressure(float& pressure_pa);
-    static bool readTemperature(float& temp_c);
+    static TestStatus runLongTest(uint8_t i2c_address);
+
+    /**
+     * @brief Calculates altitude from pressure
+     */
     static float calculateAltitude(float pressure_pa);
+
+    // Public variables to hold the last known good readings for reporting
+    static float last_pressure_pa;
+    static float last_temp_c;
 
 private:
     BarometerTest();  // Utility class
@@ -35,4 +42,3 @@ private:
 };
 
 #endif  // BAROMETER_TEST_H
-

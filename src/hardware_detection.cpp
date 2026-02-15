@@ -5,6 +5,7 @@
 
 #include "hardware_detection.h"
 #include "test_utils.h"
+#include "sensor_tests/gps_test.h"
 #include <Wire.h>
 
 I2CDevice HardwareDetector::i2c_devices[] = {
@@ -26,9 +27,6 @@ void HardwareDetector::initialize() {
     // Initialize Serial ports
     Serial.begin(SERIAL_BAUD);
     delay(100);  // Wait for serial to stabilize
-    
-    GPS_SERIAL.begin(GPS_BAUD);
-    delay(100);
 }
 
 DetectedHardware HardwareDetector::scanAllHardware() {
@@ -106,37 +104,8 @@ int HardwareDetector::scanI2CBus() {
 }
 
 bool HardwareDetector::detectGPS() {
-    // Check for GPS on I2C first (u-blox modules often have I2C interface)
-    if (TestUtils::isI2CDevicePresent(GPS_I2C_ADDR)) {
-        Serial.println("  GPS detected on I2C (0x42)");
-        return true;
-    }
-    
-    // Try UART detection
-    // Clear any existing data
-    while (GPS_SERIAL.available()) {
-        GPS_SERIAL.read();
-    }
-    
-    // Send a UBX protocol ping (UBX-CFG-PRT poll)
-    uint8_t ubx_ping[] = {0xB5, 0x62, 0x06, 0x00, 0x00, 0x00, 0x06, 0x18};
-    GPS_SERIAL.write(ubx_ping, sizeof(ubx_ping));
-    
-    // Wait for response with longer timeout (GPS may need time to respond)
-    uint32_t start = millis();
-    while (millis() - start < 2000) {
-        if (GPS_SERIAL.available()) {
-            Serial.println("  GPS detected on UART (Serial1)");
-            // Clear buffer
-            while (GPS_SERIAL.available()) {
-                GPS_SERIAL.read();
-            }
-            return true;
-        }
-        delay(10);  // Small delay to prevent busy-waiting
-    }
-    
-    return false;
+    // Delegate detection to the GPSTest class, which handles SPI/I2C logic
+    return GPSTest::detect();
 }
 
 bool HardwareDetector::detectSDCard() {

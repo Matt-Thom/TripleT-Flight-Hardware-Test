@@ -20,13 +20,16 @@ public:
      * @brief Detect ICM-20948 on I2C bus
      */
     static bool detect(uint8_t& address);
-    
+
     /**
-     * @brief Read sensor data (public for reporting)
+     * @brief Run a long-duration test to stream sensor data.
      */
-    static bool readAccelerometer(float& x, float& y, float& z);
-    static bool readGyroscope(float& x, float& y, float& z);
-    static bool readMagnetometer(float& x, float& y, float& z);
+    static TestStatus runLongTest(uint8_t i2c_address);
+
+    // Public variables to hold the last known good readings for reporting
+    static float last_accel_x, last_accel_y, last_accel_z;
+    static float last_gyro_x, last_gyro_y, last_gyro_z;
+    static float last_mag_x, last_mag_y, last_mag_z;
 
 private:
     IMUTest();  // Utility class
@@ -35,4 +38,3 @@ private:
 };
 
 #endif  // IMU_TEST_H
-

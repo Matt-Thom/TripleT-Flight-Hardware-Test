@@ -8,6 +8,7 @@
 #include "../output_handlers/serial_output.h"
 #include "../output_handlers/feedback_control.h"
 #include <Wire.h>
+#include <SPI.h>
 
 // SparkFun u-blox library
 #include "SparkFun_u-blox_GNSS_Arduino_Library.h"
@@ -104,82 +105,155 @@ TestStatus GPSTest::runTest() {
     return status;
 }
 
-bool GPSTest::detect() {
-    // Send UBX protocol ping to GPS
-    uint8_t ubx_ping[] = {0xB5, 0x62, 0x06, 0x00, 0x00, 0x00, 0x06, 0x18};
+TestStatus GPSTest::runLongTest() {
+    TestStatus status = {true, true, false, nullptr};
     
-    GPS_SERIAL.write(ubx_ping, sizeof(ubx_ping));
+    SerialOutput::printTestHeader("u-blox GPS (Long-Form Fix Test)");
+    FeedbackControl::feedbackTestStart();
     
-    // Wait for response with timeout
-    uint32_t start = millis();
-    while (millis() - start < 500) {
-        if (GPS_SERIAL.available()) {
-            GPS_SERIAL.read();  // Clear buffer
-            return true;
-        }
+    if (!initialize()) {
+        SerialOutput::printError("GPS", "Initialization failed");
+        status.passed = false;
+        status.error_msg = "Initialization failed";
+        FeedbackControl::feedbackTestFail();
+        return status;
     }
     
-    return false;
+    Serial.println("  GPS Initialized. Attempting to get a satellite fix.");
+    Serial.println("  This test will run indefinitely until a key is pressed.");
+    Serial.println("  You can stop the test at any time by sending a character over serial.");
+    FeedbackControl::ledYellow();
+    
+    // This function now runs indefinitely until a fix is found or user cancels.
+    bool got_fix = waitForFix(0xFFFFFFFF); // Pass a huge timeout to run "forever"
+    
+    if (!got_fix) {
+        SerialOutput::printError("GPS", "Failed to acquire a fix within the time limit.");
+        status.passed = false;
+        status.error_msg = "Long test timeout";
+        FeedbackControl::feedbackTestFail();
+        return status;
+    }
+    
+    // If we get here, a fix was acquired. The rest is the same as the normal test.
+    float lat, lon, alt;
+    int sat_count = getSatelliteCount();
+    
+    if (!readPosition(lat, lon, alt)) {
+        SerialOutput::printError("GPS", "Failed to read position after getting a fix.");
+        status.passed = false;
+        status.error_msg = "Position read failed";
+        FeedbackControl::feedbackTestFail();
+        return status;
+    }
+    
+    Serial.println("\n  --- FINAL POSITION ---");
+    Serial.print("  Latitude:  "); Serial.println(lat, 6);
+    Serial.print("  Longitude: "); Serial.println(lon, 6);
+    Serial.print("  Altitude:  "); Serial.print(alt, 2); Serial.println(" m");
+    Serial.print("  Satellites: "); Serial.println(sat_count);
+    
+    status.passed = true;
+    FeedbackControl::feedbackTestPass();
+    return status;
+}
+
+bool GPSTest::detect() {
+#if GPS_USE_SPI == 1
+    // For SPI, detection is implicit. If it's configured, we assume it's there.
+    // The real check happens during initialization.
+    return true;
+#else
+    // For I2C, we can actively probe the bus to see if the device acknowledges.
+    return TestUtils::isI2CDevicePresent(GPS_I2C_ADDR);
+#endif
 }
 
 bool GPSTest::initialize() {
-    // Check if GPS is on I2C (address 0x42)
-    if (TestUtils::isI2CDevicePresent(GPS_I2C_ADDR)) {
-        // Initialize GPS on I2C
-        if (!gps.begin(Wire, GPS_I2C_ADDR)) {
-            Serial.println("  Failed to initialize GPS on I2C");
-            return false;
-        }
-        Serial.println("  GPS initialized on I2C (0x42)");
+    bool success = false;
+
+#if GPS_USE_SPI == 1
+    // Initialize GPS on SPI
+    Serial.println("  Initializing GPS on SPI...");
+    SPI.begin();
+    success = gps.begin(SPI, GPS_SPI_CS_PIN, GPS_SPI_SPEED);
+    if (!success) {
+        Serial.println("  [ERROR] Failed to initialize GPS on SPI.");
+        Serial.println("    Check hardware connections (MISO, MOSI, SCK, CS) and power.");
     } else {
-        // Try UART initialization
-        if (!gps.begin(GPS_SERIAL)) {
-            Serial.println("  Failed to initialize GPS on UART");
-            return false;
-        }
-        Serial.println("  GPS initialized on UART (Serial1)");
+        Serial.println("  GPS initialized on SPI");
+    }
+#else
+    // Initialize GPS on I2C
+    Serial.println("  Initializing GPS on I2C...");
+    success = gps.begin(Wire, GPS_I2C_ADDR);
+    if (!success) {
+        Serial.println("  [ERROR] Failed to initialize GPS on I2C.");
+        Serial.println("    Check I2C wiring (SDA, SCL) and power.");
+    } else {
+        Serial.println("  GPS initialized on I2C (0x42)");
+    }
+#endif
+
+    if (success) {
+        // Configure for navigation
+        gps.setNavigationFrequency(1);  // 1 Hz updates
+        gps.setAutoPVT(true);          // Auto get position/velocity/time
     }
     
-    // Configure for navigation
-    gps.setNavigationFrequency(1);  // 1 Hz updates
-    gps.setAutoPVT(true);  // Auto get position/velocity/time
-    
-    return true;
+    return success;
 }
 
 bool GPSTest::waitForFix(uint32_t timeout_ms) {
     uint32_t start = millis();
-    int check_count = 0;
+    uint32_t last_update = 0;
     
-    while (millis() - start < timeout_ms) {
+    while (true) { // Loop indefinitely until break
+        if (Serial.available()) {
+            while(Serial.read() != -1); // Clear serial buffer
+            Serial.println("\n  Test stopped by user.");
+            return false;
+        }
+
+        // Check for timeout, unless timeout is max uint32_t
+        if (timeout_ms != 0xFFFFFFFF && millis() - start > timeout_ms) {
+            break; 
+        }
+
         if (gps.getPVT()) {
             uint8_t fix_type = gps.getFixType();
-            check_count++;
             
-            if (fix_type >= 2) {  // 2D or better (2=2D, 3=3D, 4=GNSS+DR)
-                Serial.print("  GPS fix acquired (type ");
+            if (fix_type >= 2) {  // 2D or better
+                Serial.println();
+                Serial.print("  ✓ GPS fix acquired! (Type: ");
                 Serial.print(fix_type);
                 Serial.print(") after ");
                 Serial.print((millis() - start) / 1000);
-                Serial.println(" seconds");
+                Serial.println(" seconds.");
                 return true;
             }
-            
-            // Show progress every 5 seconds
-            if (check_count % 50 == 0) {
-                Serial.print("  Still waiting for fix... (");
-                Serial.print((millis() - start) / 1000);
-                Serial.print("s elapsed, fix type: ");
-                Serial.print(fix_type);
-                Serial.println(")");
-            }
+        }
+
+        // Show progress every 10 seconds
+        if (millis() - last_update > 10000) {
+            last_update = millis();
+            Serial.print("  Still waiting for fix... (");
+            Serial.print((millis() - start) / 1000);
+            Serial.print("s / ");
+            Serial.print(timeout_ms / 1000);
+            Serial.print("s, Fix Type: ");
+            Serial.print(gps.getFixType());
+            Serial.print(", Satellites: ");
+            Serial.print(gps.getSIV());
+            Serial.println(")");
         }
         delay(100);
     }
     
-    Serial.print("  GPS fix timeout after ");
+    Serial.println();
+    Serial.print("  ✗ GPS fix timeout after ");
     Serial.print(timeout_ms / 1000);
-    Serial.println(" seconds");
+    Serial.println(" seconds.");
     return false;
 }
 

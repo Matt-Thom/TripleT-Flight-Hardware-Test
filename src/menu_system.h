@@ -23,6 +23,7 @@ private:
     static int getMenuChoice();
     static void handleRunAllTests(StateMachine& state_machine);
     static void handleTestIndividual(StateMachine& state_machine);
+    static void handleLongFormTest(StateMachine& state_machine);
     static void handleStressTest(StateMachine& state_machine);
     static void handleViewReport();
     static void handleGenerateReport();
