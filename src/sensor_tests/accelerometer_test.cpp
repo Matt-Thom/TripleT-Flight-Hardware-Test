@@ -166,28 +166,28 @@ bool AccelerometerTest::detect(uint8_t& address) {
 }
 
 bool AccelerometerTest::initialize(uint8_t address, TwoWire& bus) {
-    // Try to stop the accelerometer first to get it into a known state.
-    // This is important if a test has been run before.
-    accel.enableAccel(false);
-    delay(20);
+    Serial.println("  Initializing KX134...");
 
-    // Now begin communication
+    // begin() must be called first to establish I2C communication
     if (!accel.begin(bus, address)) {
         Serial.println("  [ERROR] KX134 begin() failed. Check wiring and WHO_AM_I value.");
         return false;
     }
     Serial.println("  KX134 begin() successful.");
 
+    // Now that communication is established, disable accel before reconfiguring
+    accel.enableAccel(false);
+    delay(20);
+
     // Perform a software reset to ensure clean slate
     if (accel.softwareReset()) {
         Serial.println("  Software reset complete.");
-    }
-    else{
+    } else {
         Serial.println("  [WARNING] Software reset failed.");
     }
-    delay(100); // Give it more time to recover from reset
+    delay(100); // Give it time to recover from reset
 
-    // Disable again before configuration
+    // Disable before configuration
     accel.enableAccel(false);
 
     if (!accel.setRange(SFE_KX134_RANGE16G)) {

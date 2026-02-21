@@ -187,18 +187,35 @@ bool IMUTest::detect(uint8_t& address) {
 }
 
 bool IMUTest::initialize(uint8_t address, TwoWire& bus) {
-    Serial.println("  Attempting to initialize ICM-20948...");
-    ICM_20948_Status_e init_status = imu.begin(bus, address);
+    const int MAX_RETRIES = 3;
+    ICM_20948_Status_e init_status;
 
-    if (init_status != ICM_20948_Stat_Ok) {
-        Serial.print("  [ERROR] ICM-20948 begin() failed with error: ");
+    for (int attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        Serial.print("  Attempting to initialize ICM-20948 (attempt ");
+        Serial.print(attempt);
+        Serial.print("/");
+        Serial.print(MAX_RETRIES);
+        Serial.println(")...");
+
+        init_status = imu.begin(bus, address);
+
+        if (init_status == ICM_20948_Stat_Ok) {
+            Serial.println("  ICM-20948 initialized successfully.");
+            return true;
+        }
+
+        Serial.print("  [WARN] ICM-20948 begin() returned: ");
         Serial.println(imu.statusString(init_status));
-        Serial.println("    This is likely a hardware issue. Check wiring, power, and pull-up resistors.");
-        return false;
+
+        if (attempt < MAX_RETRIES) {
+            Serial.println("  Retrying after delay...");
+            delay(250);
+        }
     }
 
-    Serial.println("  ✓ ICM-20948 initialized successfully.");
-    return true;
+    Serial.println("  [ERROR] ICM-20948 initialization failed after all retries.");
+    Serial.println("    Check wiring, power, and pull-up resistors.");
+    return false;
 }
 
 

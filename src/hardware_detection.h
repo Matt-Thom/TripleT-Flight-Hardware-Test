@@ -8,8 +8,13 @@
 
 #include "config.h"
 
+struct UnidentifiedDevice {
+    uint8_t address;
+    uint8_t bus;  // 0=Wire, 1=Wire1, 2=Wire2
+};
+
 struct DetectedHardware {
-    // I2C Sensors - now track which bus they're on
+    // I2C Sensors - track which bus they're on
     bool icm20948_detected;
     uint8_t icm20948_addr;
     uint8_t icm20948_bus;     // 0=Wire, 1=Wire1, 2=Wire2
@@ -34,6 +39,10 @@ struct DetectedHardware {
     // Detection summary
     uint8_t total_i2c_devices;   // Total I2C devices found across all buses
     uint8_t devices_per_bus[3];  // Device count per bus
+
+    // Unidentified I2C devices found during scan
+    UnidentifiedDevice unidentified[16];
+    uint8_t unidentified_count;
 };
 
 class HardwareDetector {
@@ -87,9 +96,15 @@ public:
 
 private:
     HardwareDetector();  // Utility class
-    
-    static I2CDevice i2c_devices[];
-    static int i2c_device_count;
+
+    /**
+     * @brief Identify a device by its I2C address and record it in the manifest
+     * @param addr I2C address of the device
+     * @param bus Bus index (0=Wire, 1=Wire1, 2=Wire2)
+     * @param hw DetectedHardware struct to update
+     * @return Device name if identified, nullptr if unknown
+     */
+    static const char* identifyDevice(uint8_t addr, uint8_t bus, DetectedHardware& hw);
 };
 
 #endif  // HARDWARE_DETECTION_H

@@ -8,16 +8,7 @@
 #include "sensor_tests/gps_test.h"
 #include <Wire.h>
 
-I2CDevice HardwareDetector::i2c_devices[] = {
-    {ICM20948_ADDR_PRIMARY, "ICM-20948", false},
-    {ICM20948_ADDR_ALTERNATE, "ICM-20948 (Alt)", false},
-    {KX134_ADDR_PRIMARY, "KX134", false},
-    {KX134_ADDR_ALTERNATE, "KX134 (Alt)", false},
-    {MS5611_ADDR_PRIMARY, "MS5611", false},
-    {MS5611_ADDR_ALTERNATE, "MS5611 (Alt)", false},
-};
-
-int HardwareDetector::i2c_device_count = sizeof(i2c_devices) / sizeof(i2c_devices[0]);
+// No static device table needed - identification happens inline during scan
 
 void HardwareDetector::initialize() {
     Wire.begin();
@@ -42,103 +33,70 @@ DetectedHardware HardwareDetector::scanAllHardware() {
     Serial.println("========================================");
     Serial.println();
 
-    // Scan all I2C buses
-    Serial.println("[SCAN] I2C Buses (Wire, Wire1, Wire2)...");
-    hw.total_i2c_devices = 0;
-    for (uint8_t bus = 0; bus < I2C_BUS_COUNT; bus++) {
-        hw.devices_per_bus[bus] = scanSingleI2CBus(bus);
-        hw.total_i2c_devices += hw.devices_per_bus[bus];
-    }
+    // Single-pass: scan each I2C bus and identify devices as they are found.
+    // This ensures every device on every bus is accounted for in the manifest.
+    Serial.println("[SCAN] I2C Buses - Scanning and Identifying Devices...");
     Serial.println();
 
-    // Check for ICM-20948 on all buses
-    Serial.println("[SCAN] Searching for ICM-20948 IMU...");
-    hw.icm20948_detected = false;
-    for (uint8_t bus = 0; bus < I2C_BUS_COUNT && !hw.icm20948_detected; bus++) {
-        TwoWire& wire = TestUtils::getWireBus(bus);
-        if (TestUtils::isI2CDevicePresent(ICM20948_ADDR_PRIMARY, wire)) {
-            hw.icm20948_detected = true;
-            hw.icm20948_addr = ICM20948_ADDR_PRIMARY;
-            hw.icm20948_bus = bus;
-            Serial.print("  Found on ");
-            Serial.print(TestUtils::getBusName(bus));
-            Serial.print(" at 0x");
-            Serial.println(ICM20948_ADDR_PRIMARY, HEX);
-        } else if (TestUtils::isI2CDevicePresent(ICM20948_ADDR_ALTERNATE, wire)) {
-            hw.icm20948_detected = true;
-            hw.icm20948_addr = ICM20948_ADDR_ALTERNATE;
-            hw.icm20948_bus = bus;
-            Serial.print("  Found on ");
-            Serial.print(TestUtils::getBusName(bus));
-            Serial.print(" at 0x");
-            Serial.println(ICM20948_ADDR_ALTERNATE, HEX);
+    for (uint8_t bus_idx = 0; bus_idx < I2C_BUS_COUNT; bus_idx++) {
+        TwoWire& wire = TestUtils::getWireBus(bus_idx);
+        const char* bus_name = TestUtils::getBusName(bus_idx);
+        int bus_devices = 0;
+
+        Serial.print("  ");
+        Serial.print(bus_name);
+        Serial.println(":");
+
+        for (uint8_t addr = 0x08; addr <= 0x77; addr++) {
+            wire.beginTransmission(addr);
+            if (wire.endTransmission() == 0) {
+                bus_devices++;
+
+                // Identify and record the device in the manifest
+                const char* name = identifyDevice(addr, bus_idx, hw);
+
+                Serial.print("    0x");
+                if (addr < 0x10) Serial.print("0");
+                Serial.print(addr, HEX);
+                Serial.print(" -> ");
+
+                if (name) {
+                    Serial.println(name);
+                } else {
+                    Serial.println("Unknown device");
+                    if (hw.unidentified_count < 16) {
+                        hw.unidentified[hw.unidentified_count].address = addr;
+                        hw.unidentified[hw.unidentified_count].bus = bus_idx;
+                        hw.unidentified_count++;
+                    }
+                }
+            }
         }
-    }
-    if (!hw.icm20948_detected) {
-        Serial.println("  Not found on any bus");
+
+        hw.devices_per_bus[bus_idx] = bus_devices;
+        hw.total_i2c_devices += bus_devices;
+
+        if (bus_devices == 0) {
+            Serial.println("    (no devices found)");
+        } else {
+            Serial.print("    ");
+            Serial.print(bus_devices);
+            Serial.println(" device(s) found");
+        }
+        Serial.println();
     }
 
-    // Check for KX134 on all buses
-    Serial.println("[SCAN] Searching for KX134 Accelerometer...");
-    hw.kx134_detected = false;
-    for (uint8_t bus = 0; bus < I2C_BUS_COUNT && !hw.kx134_detected; bus++) {
-        TwoWire& wire = TestUtils::getWireBus(bus);
-        if (TestUtils::isI2CDevicePresent(KX134_ADDR_PRIMARY, wire)) {
-            hw.kx134_detected = true;
-            hw.kx134_addr = KX134_ADDR_PRIMARY;
-            hw.kx134_bus = bus;
-            Serial.print("  Found on ");
-            Serial.print(TestUtils::getBusName(bus));
-            Serial.print(" at 0x");
-            Serial.println(KX134_ADDR_PRIMARY, HEX);
-        } else if (TestUtils::isI2CDevicePresent(KX134_ADDR_ALTERNATE, wire)) {
-            hw.kx134_detected = true;
-            hw.kx134_addr = KX134_ADDR_ALTERNATE;
-            hw.kx134_bus = bus;
-            Serial.print("  Found on ");
-            Serial.print(TestUtils::getBusName(bus));
-            Serial.print(" at 0x");
-            Serial.println(KX134_ADDR_ALTERNATE, HEX);
-        }
-    }
-    if (!hw.kx134_detected) {
-        Serial.println("  Not found on any bus");
-    }
-
-    // Check for MS5611 on all buses
-    Serial.println("[SCAN] Searching for MS5611 Barometer...");
-    hw.ms5611_detected = false;
-    for (uint8_t bus = 0; bus < I2C_BUS_COUNT && !hw.ms5611_detected; bus++) {
-        TwoWire& wire = TestUtils::getWireBus(bus);
-        if (TestUtils::isI2CDevicePresent(MS5611_ADDR_PRIMARY, wire)) {
-            hw.ms5611_detected = true;
-            hw.ms5611_addr = MS5611_ADDR_PRIMARY;
-            hw.ms5611_bus = bus;
-            Serial.print("  Found on ");
-            Serial.print(TestUtils::getBusName(bus));
-            Serial.print(" at 0x");
-            Serial.println(MS5611_ADDR_PRIMARY, HEX);
-        } else if (TestUtils::isI2CDevicePresent(MS5611_ADDR_ALTERNATE, wire)) {
-            hw.ms5611_detected = true;
-            hw.ms5611_addr = MS5611_ADDR_ALTERNATE;
-            hw.ms5611_bus = bus;
-            Serial.print("  Found on ");
-            Serial.print(TestUtils::getBusName(bus));
-            Serial.print(" at 0x");
-            Serial.println(MS5611_ADDR_ALTERNATE, HEX);
-        }
-    }
-    if (!hw.ms5611_detected) {
-        Serial.println("  Not found on any bus");
-    }
-
-    // Check GPS
-    Serial.println("[SCAN] Serial Ports for GPS...");
+    // Check GPS (SPI or I2C - handled by GPSTest::detect())
+    Serial.println("[SCAN] GPS...");
     hw.gps_detected = detectGPS();
+    Serial.print("  GPS: ");
+    Serial.println(hw.gps_detected ? "FOUND" : "NOT FOUND");
 
     // Check SD Card
     Serial.println("[SCAN] SD Card...");
     hw.sd_card_detected = detectSDCard();
+    Serial.print("  SD Card: ");
+    Serial.println(hw.sd_card_detected ? "FOUND" : "NOT FOUND");
 
     // Check Digital I/O
     Serial.println("[SCAN] Digital I/O...");
@@ -222,6 +180,45 @@ bool HardwareDetector::detectDigitalIO() {
     return true;
 }
 
+const char* HardwareDetector::identifyDevice(uint8_t addr, uint8_t bus, DetectedHardware& hw) {
+    // ICM-20948 IMU (primary or alternate address)
+    if (addr == ICM20948_ADDR_PRIMARY || addr == ICM20948_ADDR_ALTERNATE) {
+        if (!hw.icm20948_detected) {
+            hw.icm20948_detected = true;
+            hw.icm20948_addr = addr;
+            hw.icm20948_bus = bus;
+        }
+        return "ICM-20948 IMU";
+    }
+
+    // KX134 High-G Accelerometer
+    if (addr == KX134_ADDR_PRIMARY || addr == KX134_ADDR_ALTERNATE) {
+        if (!hw.kx134_detected) {
+            hw.kx134_detected = true;
+            hw.kx134_addr = addr;
+            hw.kx134_bus = bus;
+        }
+        return "KX134 Accelerometer";
+    }
+
+    // MS5611 Barometer
+    if (addr == MS5611_ADDR_PRIMARY || addr == MS5611_ADDR_ALTERNATE) {
+        if (!hw.ms5611_detected) {
+            hw.ms5611_detected = true;
+            hw.ms5611_addr = addr;
+            hw.ms5611_bus = bus;
+        }
+        return "MS5611 Barometer";
+    }
+
+    // u-blox GPS (I2C mode)
+    if (addr == GPS_I2C_ADDR) {
+        return "u-blox GPS (I2C)";
+    }
+
+    return nullptr;
+}
+
 void HardwareDetector::printDetectionResults(const DetectedHardware& hw) {
     TestUtils::printSeparator();
     Serial.println("HARDWARE DETECTION MANIFEST");
@@ -296,6 +293,19 @@ void HardwareDetector::printDetectionResults(const DetectedHardware& hw) {
 
     Serial.print("  Servo Outputs:         ");
     Serial.println(hw.servos_detected ? "AVAILABLE" : "N/A");
+
+    // Unidentified devices
+    if (hw.unidentified_count > 0) {
+        Serial.println();
+        Serial.println("Unidentified I2C Devices:");
+        for (uint8_t i = 0; i < hw.unidentified_count; i++) {
+            Serial.print("  0x");
+            if (hw.unidentified[i].address < 0x10) Serial.print("0");
+            Serial.print(hw.unidentified[i].address, HEX);
+            Serial.print(" on ");
+            Serial.println(TestUtils::getBusName(hw.unidentified[i].bus));
+        }
+    }
 
     // Count detected components
     int detected_count = 0;
