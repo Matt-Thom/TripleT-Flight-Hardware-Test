@@ -17,14 +17,18 @@ float IMUTest::last_mag_x = 0, IMUTest::last_mag_y = 0, IMUTest::last_mag_z = 0;
 // SparkFun ICM-20948 library
 static ICM_20948_I2C imu;
 
-TestStatus IMUTest::runTest(uint8_t i2c_address) {
-    TestStatus status = {true, true, false, nullptr};
-    
+TestStatus IMUTest::runTest(uint8_t i2c_address, TwoWire& bus) {
+    TestStatus status = {true, true, false, nullptr, {0}};
+
     SerialOutput::printTestHeader("ICM-20948 9-DOF IMU");
     FeedbackControl::feedbackTestStart();
-    
+
     // Initialize
-    if (!initialize(i2c_address)) {
+    if (!initialize(i2c_address, bus)) {
+        const char* bus_name = (&bus == &Wire) ? "Wire" : (&bus == &Wire1) ? "Wire1" : "Wire2";
+        snprintf(status.detail, sizeof(status.detail),
+                 "ICM-20948 init failed at 0x%02X on %s: check wiring/power",
+                 i2c_address, bus_name);
         SerialOutput::printError("ICM-20948", "Initialization failed");
         status.passed = false;
         status.error_msg = "Initialization failed";
@@ -64,6 +68,9 @@ TestStatus IMUTest::runTest(uint8_t i2c_address) {
     }
     
     if (valid_samples == 0) {
+        snprintf(status.detail, sizeof(status.detail),
+                 "ICM-20948 collected 0/%d samples in %dms timeout",
+                 ICM20948_SAMPLE_COUNT, ICM20948_TIMEOUT);
         SerialOutput::printError("ICM-20948", "No valid samples collected");
         status.passed = false;
         status.error_msg = "No valid samples";
@@ -120,12 +127,16 @@ TestStatus IMUTest::runTest(uint8_t i2c_address) {
     return status;
 }
 
-TestStatus IMUTest::runLongTest(uint8_t i2c_address) {
-    TestStatus status = {true, true, false, nullptr};
-    
+TestStatus IMUTest::runLongTest(uint8_t i2c_address, TwoWire& bus) {
+    TestStatus status = {true, true, false, nullptr, {0}};
+
     SerialOutput::printTestHeader("ICM-20948 (Long-Form Data Stream)");
-    
-    if (!initialize(i2c_address)) {
+
+    if (!initialize(i2c_address, bus)) {
+        const char* bus_name = (&bus == &Wire) ? "Wire" : (&bus == &Wire1) ? "Wire1" : "Wire2";
+        snprintf(status.detail, sizeof(status.detail),
+                 "ICM-20948 init failed at 0x%02X on %s: check wiring/power",
+                 i2c_address, bus_name);
         SerialOutput::printError("ICM-20948", "Initialization failed");
         status.passed = false;
         status.error_msg = "Initialization failed";
@@ -175,11 +186,9 @@ bool IMUTest::detect(uint8_t& address) {
     return alternate;
 }
 
-bool IMUTest::initialize(uint8_t address) {
-    Wire.begin();
-    
+bool IMUTest::initialize(uint8_t address, TwoWire& bus) {
     Serial.println("  Attempting to initialize ICM-20948...");
-    ICM_20948_Status_e init_status = imu.begin(Wire, address);
+    ICM_20948_Status_e init_status = imu.begin(bus, address);
 
     if (init_status != ICM_20948_Stat_Ok) {
         Serial.print("  [ERROR] ICM-20948 begin() failed with error: ");
@@ -187,7 +196,7 @@ bool IMUTest::initialize(uint8_t address) {
         Serial.println("    This is likely a hardware issue. Check wiring, power, and pull-up resistors.");
         return false;
     }
-    
+
     Serial.println("  ✓ ICM-20948 initialized successfully.");
     return true;
 }

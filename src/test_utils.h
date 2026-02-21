@@ -7,6 +7,7 @@
 #define TEST_UTILS_H
 
 #include <Arduino.h>
+#include <Wire.h>
 #include "config.h"
 
 class TestUtils {
@@ -25,7 +26,38 @@ public:
      * @return true if device responds
      */
     static bool isI2CDevicePresent(uint8_t address);
-    
+
+    /**
+     * @brief Check if address is on specified I2C bus
+     * @param address I2C address to check
+     * @param bus TwoWire bus to scan
+     * @return true if device responds
+     */
+    static bool isI2CDevicePresent(uint8_t address, TwoWire& bus);
+
+    /**
+     * @brief Scan specified I2C bus for devices
+     * @param addresses Array to store found addresses
+     * @param max_count Maximum number of devices to find
+     * @param bus TwoWire bus to scan
+     * @return Number of devices found
+     */
+    static int scanI2CBus(uint8_t* addresses, int max_count, TwoWire& bus);
+
+    /**
+     * @brief Get TwoWire reference by bus index
+     * @param bus_index 0=Wire, 1=Wire1, 2=Wire2
+     * @return Reference to the TwoWire bus
+     */
+    static TwoWire& getWireBus(uint8_t bus_index);
+
+    /**
+     * @brief Get human-readable bus name
+     * @param bus_index 0=Wire, 1=Wire1, 2=Wire2
+     * @return Bus name string
+     */
+    static const char* getBusName(uint8_t bus_index);
+
     /**
      * @brief Print formatted test result to serial
      * @param component Component name

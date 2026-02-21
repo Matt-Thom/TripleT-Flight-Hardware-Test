@@ -6,6 +6,7 @@
 #ifndef IMU_TEST_H
 #define IMU_TEST_H
 
+#include <Wire.h>
 #include "../config.h"
 #include "../test_state_machine.h"
 
@@ -14,8 +15,8 @@ public:
     /**
      * @brief Run complete ICM-20948 test
      */
-    static TestStatus runTest(uint8_t i2c_address);
-    
+    static TestStatus runTest(uint8_t i2c_address, TwoWire& bus = Wire);
+
     /**
      * @brief Detect ICM-20948 on I2C bus
      */
@@ -24,7 +25,7 @@ public:
     /**
      * @brief Run a long-duration test to stream sensor data.
      */
-    static TestStatus runLongTest(uint8_t i2c_address);
+    static TestStatus runLongTest(uint8_t i2c_address, TwoWire& bus = Wire);
 
     // Public variables to hold the last known good readings for reporting
     static float last_accel_x, last_accel_y, last_accel_z;
@@ -33,8 +34,8 @@ public:
 
 private:
     IMUTest();  // Utility class
-    
-    static bool initialize(uint8_t address);
+
+    static bool initialize(uint8_t address, TwoWire& bus);
 };
 
 #endif  // IMU_TEST_H

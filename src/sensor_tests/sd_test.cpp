@@ -15,7 +15,7 @@ static SdFs sd;
 #define TEST_FILENAME "hw_test.txt"
 
 TestStatus SDCardTest::runTest() {
-    TestStatus status = {true, true, false, nullptr};
+    TestStatus status = {true, true, false, nullptr, {0}};
     
     SerialOutput::printTestHeader("SD Card (SDIO)");
     FeedbackControl::feedbackTestStart();

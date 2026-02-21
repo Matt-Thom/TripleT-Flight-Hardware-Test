@@ -6,6 +6,7 @@
 #ifndef BAROMETER_TEST_H
 #define BAROMETER_TEST_H
 
+#include <Wire.h>
 #include "../config.h"
 #include "../test_state_machine.h"
 
@@ -14,17 +15,17 @@ public:
     /**
      * @brief Run complete MS5611 test
      */
-    static TestStatus runTest(uint8_t i2c_address);
-    
+    static TestStatus runTest(uint8_t i2c_address, TwoWire& bus = Wire);
+
     /**
      * @brief Detect MS5611 on I2C bus
      */
     static bool detect(uint8_t& address);
-    
+
     /**
      * @brief Run a long-duration test to stream sensor data.
      */
-    static TestStatus runLongTest(uint8_t i2c_address);
+    static TestStatus runLongTest(uint8_t i2c_address, TwoWire& bus = Wire);
 
     /**
      * @brief Calculates altitude from pressure
@@ -37,8 +38,8 @@ public:
 
 private:
     BarometerTest();  // Utility class
-    
-    static bool initialize(uint8_t address);
+
+    static bool initialize(uint8_t address, TwoWire& bus);
 };
 
 #endif  // BAROMETER_TEST_H

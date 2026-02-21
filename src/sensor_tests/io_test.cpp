@@ -17,35 +17,38 @@ static PWMServo servo2;
 static PWMServo servo3;
 
 TestStatus IOTest::runPyroTest() {
-    TestStatus status = {true, true, false, nullptr};
-    
+    TestStatus status = {true, true, false, nullptr, {0}};
+
     SerialOutput::printTestHeader("Pyro Channels (Continuity Check)");
     FeedbackControl::feedbackTestStart();
-    
+
     Serial.println("  Testing pyro channels for continuity...");
     Serial.println("  (NO firing - safety verification only)");
     Serial.println();
-    
+
     bool ch1_ok = testPyroChannel(PYRO_CHANNEL_1, "Pyro Channel 1");
     bool ch2_ok = testPyroChannel(PYRO_CHANNEL_2, "Pyro Channel 2");
-    
+
     status.passed = ch1_ok && ch2_ok;
-    
+
     if (status.passed) {
         Serial.println("\n  ✓ Both pyro channels functional");
         FeedbackControl::feedbackTestPass();
     } else {
         Serial.println("\n  ⚠ One or more pyro channels unresponsive");
         status.error_msg = "Pyro channel test failed";
+        snprintf(status.detail, sizeof(status.detail),
+                 "Pyro continuity check failed: CH1=%s CH2=%s",
+                 ch1_ok ? "OK" : "FAIL", ch2_ok ? "OK" : "FAIL");
         FeedbackControl::feedbackTestFail();
     }
-    
+
     return status;
 }
 
 TestStatus IOTest::runIOTest() {
-    TestStatus status = {true, true, false, nullptr};
-    
+    TestStatus status = {true, true, false, nullptr, {0}};
+
     SerialOutput::printTestHeader("General I/O (LED, Buzzer, Servos)");
     FeedbackControl::feedbackTestStart();
 
@@ -56,33 +59,68 @@ TestStatus IOTest::runIOTest() {
     Serial.println("\n  ✓ All I/O tests complete.");
     FeedbackControl::feedbackTestPass();
     status.passed = true;
-    
+
     return status;
 }
 
 void IOTest::testNeopixels() {
-    Serial.println("\n  Testing NeoPixel LED...");
+    Serial.println("\n  Testing NeoPixel LEDs (2 pixels)...");
     neopixel.begin();
     neopixel.clear();
+    neopixel.show();
 
-    Serial.println("    RED");
+    // Test Pixel 0
+    Serial.println("    Pixel 0:");
+    Serial.println("      RED");
     neopixel.setPixelColor(0, neopixel.Color(150, 0, 0));
     neopixel.show();
     delay(500);
 
-    Serial.println("    GREEN");
+    Serial.println("      GREEN");
     neopixel.setPixelColor(0, neopixel.Color(0, 150, 0));
     neopixel.show();
     delay(500);
 
-    Serial.println("    BLUE");
+    Serial.println("      BLUE");
     neopixel.setPixelColor(0, neopixel.Color(0, 0, 150));
     neopixel.show();
     delay(500);
 
     neopixel.clear();
     neopixel.show();
-    Serial.println("  ✓ NeoPixel test complete.");
+    delay(100);
+
+    // Test Pixel 1
+    Serial.println("    Pixel 1:");
+    Serial.println("      RED");
+    neopixel.setPixelColor(1, neopixel.Color(150, 0, 0));
+    neopixel.show();
+    delay(500);
+
+    Serial.println("      GREEN");
+    neopixel.setPixelColor(1, neopixel.Color(0, 150, 0));
+    neopixel.show();
+    delay(500);
+
+    Serial.println("      BLUE");
+    neopixel.setPixelColor(1, neopixel.Color(0, 0, 150));
+    neopixel.show();
+    delay(500);
+
+    neopixel.clear();
+    neopixel.show();
+    delay(100);
+
+    // Test both pixels simultaneously
+    Serial.println("    Both pixels - WHITE");
+    neopixel.setPixelColor(0, neopixel.Color(150, 150, 150));
+    neopixel.setPixelColor(1, neopixel.Color(150, 150, 150));
+    neopixel.show();
+    delay(500);
+
+    neopixel.clear();
+    neopixel.show();
+    Serial.println("  NeoPixel test complete (2 pixels verified).");
 }
 
 void IOTest::testBuzzer() {

@@ -39,6 +39,7 @@ struct TestStatus {
     bool tested;
     bool passed;
     const char* error_msg;
+    char detail[128];     // Detailed failure description (runtime formatted)
 };
 
 class StateMachine {
@@ -54,7 +55,9 @@ public:
     int getPassCount() const;
     int getFailCount() const;
     int getDetectedCount() const;
-    
+
+    const char* getComponentName(HardwareComponent comp) const;
+
     void reset();
     
 private:

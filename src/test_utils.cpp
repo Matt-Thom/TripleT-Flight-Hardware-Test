@@ -24,6 +24,38 @@ bool TestUtils::isI2CDevicePresent(uint8_t address) {
     return Wire.endTransmission() == 0;
 }
 
+bool TestUtils::isI2CDevicePresent(uint8_t address, TwoWire& bus) {
+    bus.beginTransmission(address);
+    return bus.endTransmission() == 0;
+}
+
+int TestUtils::scanI2CBus(uint8_t* addresses, int max_count, TwoWire& bus) {
+    int count = 0;
+    for (uint8_t addr = I2C_SCAN_START; addr <= I2C_SCAN_END && count < max_count; addr++) {
+        bus.beginTransmission(addr);
+        if (bus.endTransmission() == 0) {
+            addresses[count++] = addr;
+        }
+    }
+    return count;
+}
+
+TwoWire& TestUtils::getWireBus(uint8_t bus_index) {
+    switch (bus_index) {
+        case 1: return Wire1;
+        case 2: return Wire2;
+        default: return Wire;
+    }
+}
+
+const char* TestUtils::getBusName(uint8_t bus_index) {
+    switch (bus_index) {
+        case 1: return "Wire1";
+        case 2: return "Wire2";
+        default: return "Wire";
+    }
+}
+
 void TestUtils::printTestResult(const char* component, bool passed, const char* details) {
     String status = passed ? "✓ PASS" : "✗ FAIL";
     Serial.print("[");

@@ -15,7 +15,7 @@
 static SFE_UBLOX_GNSS gps;
 
 TestStatus GPSTest::runTest() {
-    TestStatus status = {true, true, false, nullptr};
+    TestStatus status = {true, true, false, nullptr, {0}};
     
     SerialOutput::printTestHeader("u-blox GPS/GNSS Receiver");
     FeedbackControl::feedbackTestStart();
@@ -106,7 +106,7 @@ TestStatus GPSTest::runTest() {
 }
 
 TestStatus GPSTest::runLongTest() {
-    TestStatus status = {true, true, false, nullptr};
+    TestStatus status = {true, true, false, nullptr, {0}};
     
     SerialOutput::printTestHeader("u-blox GPS (Long-Form Fix Test)");
     FeedbackControl::feedbackTestStart();

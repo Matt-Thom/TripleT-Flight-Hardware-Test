@@ -16,14 +16,18 @@ float BarometerTest::last_temp_c = 0;
 // Rob Tillaart MS5611 library - will be reinitialized with detected address
 static MS5611* ms5611_ptr = nullptr;
 
-TestStatus BarometerTest::runTest(uint8_t i2c_address) {
-    TestStatus status = {true, true, false, nullptr};
-    
+TestStatus BarometerTest::runTest(uint8_t i2c_address, TwoWire& bus) {
+    TestStatus status = {true, true, false, nullptr, {0}};
+
     SerialOutput::printTestHeader("MS5611 Barometric Pressure");
     FeedbackControl::feedbackTestStart();
-    
+
     // Initialize
-    if (!initialize(i2c_address)) {
+    if (!initialize(i2c_address, bus)) {
+        const char* bus_name = (&bus == &Wire) ? "Wire" : (&bus == &Wire1) ? "Wire1" : "Wire2";
+        snprintf(status.detail, sizeof(status.detail),
+                 "MS5611 init failed at 0x%02X on %s: check wiring/power",
+                 i2c_address, bus_name);
         SerialOutput::printError("MS5611", "Initialization failed");
         status.passed = false;
         status.error_msg = "Initialization failed";
@@ -54,6 +58,9 @@ TestStatus BarometerTest::runTest(uint8_t i2c_address) {
     }
     
     if (valid_samples == 0) {
+        snprintf(status.detail, sizeof(status.detail),
+                 "MS5611 collected 0/%d samples: read() failed",
+                 MS5611_SAMPLE_COUNT);
         SerialOutput::printError("MS5611", "No valid samples collected");
         status.passed = false;
         status.error_msg = "No valid samples";
@@ -103,12 +110,16 @@ TestStatus BarometerTest::runTest(uint8_t i2c_address) {
     return status;
 }
 
-TestStatus BarometerTest::runLongTest(uint8_t i2c_address) {
-    TestStatus status = {true, true, false, nullptr};
-    
+TestStatus BarometerTest::runLongTest(uint8_t i2c_address, TwoWire& bus) {
+    TestStatus status = {true, true, false, nullptr, {0}};
+
     SerialOutput::printTestHeader("MS5611 (Long-Form Data Stream)");
-    
-    if (!initialize(i2c_address)) {
+
+    if (!initialize(i2c_address, bus)) {
+        const char* bus_name = (&bus == &Wire) ? "Wire" : (&bus == &Wire1) ? "Wire1" : "Wire2";
+        snprintf(status.detail, sizeof(status.detail),
+                 "MS5611 init failed at 0x%02X on %s: check wiring/power",
+                 i2c_address, bus_name);
         SerialOutput::printError("MS5611", "Initialization failed");
         status.passed = false;
         status.error_msg = "Initialization failed";
@@ -151,13 +162,13 @@ bool BarometerTest::detect(uint8_t& address) {
     return alternate;
 }
 
-bool BarometerTest::initialize(uint8_t address) {
-    // Create MS5611 object with detected address
+bool BarometerTest::initialize(uint8_t address, TwoWire& bus) {
+    // Create MS5611 object with detected address and bus
     if (ms5611_ptr != nullptr) {
         delete ms5611_ptr;
     }
-    ms5611_ptr = new MS5611(address);
-    
+    ms5611_ptr = new MS5611(address, &bus);
+
     if (!ms5611_ptr->begin()) {
         Serial.println("  MS5611 begin() failed");
         return false;

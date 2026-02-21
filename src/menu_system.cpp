@@ -3,6 +3,7 @@
  * @brief Implementation of interactive menu system
  */
 
+#include <Wire.h>
 #include "menu_system.h"
 #include "output_handlers/serial_output.h"
 #include "output_handlers/feedback_control.h"
@@ -13,6 +14,7 @@
 #include "sensor_tests/gps_test.h"
 #include "sensor_tests/sd_test.h"
 #include "sensor_tests/io_test.h"
+#include "test_utils.h"
 
 void MenuSystem::run(StateMachine& state_machine) {
     while (true) {
@@ -81,120 +83,196 @@ void MenuSystem::handleRunAllTests(StateMachine& state_machine) {
     Serial.println("Re-running ALL tests...");
     SerialOutput::printSeparator();
     Serial.println();
-    
+
     state_machine.setState(STATE_TESTING);
-    
+
     // Import external variables
     extern DetectedHardware detected_hw;
     extern StateMachine test_state_machine;
-    
+
     uint32_t start_time = millis();
-    
+
     // Test ICM-20948 IMU if detected
     if (detected_hw.icm20948_detected) {
-        TestStatus status = IMUTest::runTest(detected_hw.icm20948_addr);
+        TwoWire& bus = TestUtils::getWireBus(detected_hw.icm20948_bus);
+        TestStatus status = IMUTest::runTest(detected_hw.icm20948_addr, bus);
         test_state_machine.setComponentStatus(COMP_ICM20948, status);
         Serial.println();
+    } else {
+        Serial.println("[SKIP] ICM-20948 IMU - not detected");
     }
-    
+
     // Test KX134 Accelerometer if detected
     if (detected_hw.kx134_detected) {
-        TestStatus status = AccelerometerTest::runTest(detected_hw.kx134_addr);
+        TwoWire& bus = TestUtils::getWireBus(detected_hw.kx134_bus);
+        TestStatus status = AccelerometerTest::runTest(detected_hw.kx134_addr, bus);
         test_state_machine.setComponentStatus(COMP_KX134, status);
         Serial.println();
+    } else {
+        Serial.println("[SKIP] KX134 Accelerometer - not detected");
     }
-    
+
     // Test MS5611 Barometer if detected
     if (detected_hw.ms5611_detected) {
-        TestStatus status = BarometerTest::runTest(detected_hw.ms5611_addr);
+        TwoWire& bus = TestUtils::getWireBus(detected_hw.ms5611_bus);
+        TestStatus status = BarometerTest::runTest(detected_hw.ms5611_addr, bus);
         test_state_machine.setComponentStatus(COMP_MS5611, status);
         Serial.println();
+    } else {
+        Serial.println("[SKIP] MS5611 Barometer - not detected");
     }
-    
+
     // Test GPS if detected
     if (detected_hw.gps_detected) {
         TestStatus status = GPSTest::runTest();
         test_state_machine.setComponentStatus(COMP_GPS, status);
         Serial.println();
+    } else {
+        Serial.println("[SKIP] u-blox GPS - not detected");
     }
-    
+
     // Test SD Card if detected
     if (detected_hw.sd_card_detected) {
         TestStatus status = SDCardTest::runTest();
         test_state_machine.setComponentStatus(COMP_SD_CARD, status);
         Serial.println();
+    } else {
+        Serial.println("[SKIP] SD Card - not detected");
     }
-    
+
     // Test Pyro Channels
     if (detected_hw.pyro_channels_detected) {
         TestStatus status = IOTest::runPyroTest();
         test_state_machine.setComponentStatus(COMP_PYRO_1, status);
         Serial.println();
     }
-    
+
     // Test General I/O
-    if (detected_hw.servos_detected) { // Using servos_detected as a proxy for all I/O
+    if (detected_hw.neopixel_detected || detected_hw.buzzer_detected || detected_hw.servos_detected) {
         TestStatus status = IOTest::runIOTest();
         test_state_machine.setComponentStatus(COMP_SERVO_1, status);
         Serial.println();
     }
-    
+
     uint32_t elapsed = millis() - start_time;
-    
+
     Serial.println();
     Serial.print("All tests completed in ");
     Serial.print(elapsed);
     Serial.println(" ms");
     Serial.println();
-    
+
     state_machine.setState(STATE_MENU);
     FeedbackControl::feedbackMenuReady();
     Serial.println();
 }
 
 void MenuSystem::handleTestIndividual(StateMachine& /*state_machine*/) {
+    extern DetectedHardware detected_hw;
+
     Serial.println();
     SerialOutput::printSeparator();
     Serial.println("Individual Component Testing (Quick)");
-    Serial.println("Available Components:");
+    Serial.println("Detected Components:");
     SerialOutput::printSeparator();
-    
-    Serial.println("  1. ICM-20948 IMU");
-    Serial.println("  2. KX134 Accelerometer");
-    Serial.println("  3. MS5611 Barometer");
-    Serial.println("  4. u-blox GPS");
-    Serial.println("  5. SD Card");
-    Serial.println("  6. Pyro Channels");
-    Serial.println("  7. General I/O (LED, Buzzer, Servos)");
+
+    int option = 1;
+    int option_map[10] = {0};  // Map displayed option to component ID
+
+    if (detected_hw.icm20948_detected) {
+        Serial.print("  ");
+        Serial.print(option);
+        Serial.println(". ICM-20948 IMU");
+        option_map[option] = 1;
+        option++;
+    }
+    if (detected_hw.kx134_detected) {
+        Serial.print("  ");
+        Serial.print(option);
+        Serial.println(". KX134 Accelerometer");
+        option_map[option] = 2;
+        option++;
+    }
+    if (detected_hw.ms5611_detected) {
+        Serial.print("  ");
+        Serial.print(option);
+        Serial.println(". MS5611 Barometer");
+        option_map[option] = 3;
+        option++;
+    }
+    if (detected_hw.gps_detected) {
+        Serial.print("  ");
+        Serial.print(option);
+        Serial.println(". u-blox GPS");
+        option_map[option] = 4;
+        option++;
+    }
+    if (detected_hw.sd_card_detected) {
+        Serial.print("  ");
+        Serial.print(option);
+        Serial.println(". SD Card");
+        option_map[option] = 5;
+        option++;
+    }
+    if (detected_hw.pyro_channels_detected) {
+        Serial.print("  ");
+        Serial.print(option);
+        Serial.println(". Pyro Channels");
+        option_map[option] = 6;
+        option++;
+    }
+    // I/O is always available
+    Serial.print("  ");
+    Serial.print(option);
+    Serial.println(". General I/O (LED, Buzzer, Servos)");
+    option_map[option] = 7;
+    int max_option = option;
+
     Serial.println("  0. Back to Menu");
     Serial.println();
-    Serial.print("Select component [0-7]: ");
-    
-    // Wait for input
+    Serial.print("Select component [0-");
+    Serial.print(max_option);
+    Serial.print("]: ");
+
     while (!Serial.available()) {
         delay(10);
     }
-    
-    int component = Serial.read() - '0';
-    Serial.println(component);
+
+    int choice = Serial.read() - '0';
+    Serial.println(choice);
     Serial.println();
-    
-    // Note: Individual test selection would require access to detected_hw
-    // which is declared as extern in hardware_test_main.cpp
-    // For now, just show which component was selected
+
+    if (choice == 0) {
+        Serial.println("Returning to main menu...");
+        return;
+    }
+
+    if (choice < 0 || choice > max_option) {
+        Serial.println("Invalid selection");
+        return;
+    }
+
+    int component = option_map[choice];
+
     switch (component) {
-        case 1:
+        case 1: {
             Serial.println("Selected: ICM-20948 IMU");
-            IMUTest::runTest(ICM20948_ADDR_PRIMARY);
+            TwoWire& bus = TestUtils::getWireBus(detected_hw.icm20948_bus);
+            IMUTest::runTest(detected_hw.icm20948_addr, bus);
             break;
-        case 2:
+        }
+        case 2: {
             Serial.println("Selected: KX134 Accelerometer");
-            AccelerometerTest::runTest(KX134_ADDR_PRIMARY);
+            TwoWire& bus = TestUtils::getWireBus(detected_hw.kx134_bus);
+            AccelerometerTest::runTest(detected_hw.kx134_addr, bus);
             break;
-        case 3:
+        }
+        case 3: {
             Serial.println("Selected: MS5611 Barometer");
-            BarometerTest::runTest(MS5611_ADDR_PRIMARY);
+            TwoWire& bus = TestUtils::getWireBus(detected_hw.ms5611_bus);
+            BarometerTest::runTest(detected_hw.ms5611_addr, bus);
             break;
+        }
         case 4:
             Serial.println("Selected: u-blox GPS");
             GPSTest::runTest();
@@ -211,61 +289,106 @@ void MenuSystem::handleTestIndividual(StateMachine& /*state_machine*/) {
             Serial.println("Selected: General I/O");
             IOTest::runIOTest();
             break;
-        case 0:
-            Serial.println("Returning to main menu...");
-            return;
         default:
             Serial.println("Invalid selection");
             return;
     }
-    
+
     Serial.println();
     delay(1000);
 }
 
 void MenuSystem::handleLongFormTest(StateMachine& /*state_machine*/) {
+    extern DetectedHardware detected_hw;
+
     Serial.println();
     SerialOutput::printSeparator();
     Serial.println("Long-Form Component Testing");
     Serial.println("Available Components:");
     SerialOutput::printSeparator();
-    
-    Serial.println("  1. u-blox GPS (15 minute fix attempt)");
-    Serial.println("  2. ICM-20948 IMU (60 second data stream)");
-    Serial.println("  3. KX134 Accelerometer (60 second data stream)");
-    Serial.println("  4. MS5611 Barometer (60 second data stream)");
+
+    int option = 1;
+    int option_map[10] = {0};
+
+    if (detected_hw.gps_detected) {
+        Serial.print("  ");
+        Serial.print(option);
+        Serial.println(". u-blox GPS (15 minute fix attempt)");
+        option_map[option] = 1;
+        option++;
+    }
+    if (detected_hw.icm20948_detected) {
+        Serial.print("  ");
+        Serial.print(option);
+        Serial.println(". ICM-20948 IMU (streaming)");
+        option_map[option] = 2;
+        option++;
+    }
+    if (detected_hw.kx134_detected) {
+        Serial.print("  ");
+        Serial.print(option);
+        Serial.println(". KX134 Accelerometer (streaming)");
+        option_map[option] = 3;
+        option++;
+    }
+    if (detected_hw.ms5611_detected) {
+        Serial.print("  ");
+        Serial.print(option);
+        Serial.println(". MS5611 Barometer (streaming)");
+        option_map[option] = 4;
+        option++;
+    }
+    int max_option = option - 1;
+
     Serial.println("  0. Back to Menu");
     Serial.println();
-    Serial.print("Select component [0-4]: ");
+    Serial.print("Select component [0-");
+    Serial.print(max_option);
+    Serial.print("]: ");
 
     while (!Serial.available()) {
         delay(10);
     }
-    
-    int component = Serial.read() - '0';
-    Serial.println(component);
+
+    int choice = Serial.read() - '0';
+    Serial.println(choice);
     Serial.println();
+
+    if (choice == 0) {
+        Serial.println("Returning to main menu...");
+        return;
+    }
+
+    if (choice < 0 || choice > max_option) {
+        Serial.println("Invalid selection");
+        return;
+    }
+
+    int component = option_map[choice];
 
     switch (component) {
         case 1:
             Serial.println("Selected: Long-Form GPS Test");
             GPSTest::runLongTest();
             break;
-        case 2:
+        case 2: {
             Serial.println("Selected: Long-Form IMU Test");
-            IMUTest::runLongTest(ICM20948_ADDR_PRIMARY);
+            TwoWire& bus = TestUtils::getWireBus(detected_hw.icm20948_bus);
+            IMUTest::runLongTest(detected_hw.icm20948_addr, bus);
             break;
-        case 3:
+        }
+        case 3: {
             Serial.println("Selected: Long-Form Accelerometer Test");
-            AccelerometerTest::runLongTest(KX134_ADDR_PRIMARY);
+            TwoWire& bus = TestUtils::getWireBus(detected_hw.kx134_bus);
+            AccelerometerTest::runLongTest(detected_hw.kx134_addr, bus);
             break;
-        case 4:
+        }
+        case 4: {
             Serial.println("Selected: Long-Form Barometer Test");
-            BarometerTest::runLongTest(MS5611_ADDR_PRIMARY);
+            TwoWire& bus = TestUtils::getWireBus(detected_hw.ms5611_bus);
+            BarometerTest::runLongTest(detected_hw.ms5611_addr, bus);
             break;
-        case 0:
-            Serial.println("Returning to main menu...");
-            return;
+        }
         default:
             Serial.println("Invalid selection");
             return;
@@ -326,37 +449,72 @@ void MenuSystem::handleViewReport() {
     
     // List each component
     Serial.println("## Individual Components");
-    
+
     TestStatus status;
-    
+
     if (detected_hw.icm20948_detected) {
         status = test_state_machine.getComponentStatus(COMP_ICM20948);
         Serial.print("ICM-20948 IMU:       ");
-        Serial.println(status.passed ? "✓ PASS" : "✗ FAIL");
+        Serial.print(status.passed ? "PASS" : "FAIL");
+        Serial.print(" (");
+        Serial.print(TestUtils::getBusName(detected_hw.icm20948_bus));
+        Serial.print(" @ 0x");
+        Serial.print(detected_hw.icm20948_addr, HEX);
+        Serial.println(")");
+        if (!status.passed && status.detail[0] != '\0') {
+            Serial.print("  -> ");
+            Serial.println(status.detail);
+        }
     }
-    
+
     if (detected_hw.kx134_detected) {
         status = test_state_machine.getComponentStatus(COMP_KX134);
         Serial.print("KX134 Accel:         ");
-        Serial.println(status.passed ? "✓ PASS" : "✗ FAIL");
+        Serial.print(status.passed ? "PASS" : "FAIL");
+        Serial.print(" (");
+        Serial.print(TestUtils::getBusName(detected_hw.kx134_bus));
+        Serial.print(" @ 0x");
+        Serial.print(detected_hw.kx134_addr, HEX);
+        Serial.println(")");
+        if (!status.passed && status.detail[0] != '\0') {
+            Serial.print("  -> ");
+            Serial.println(status.detail);
+        }
     }
-    
+
     if (detected_hw.ms5611_detected) {
         status = test_state_machine.getComponentStatus(COMP_MS5611);
         Serial.print("MS5611 Barometer:    ");
-        Serial.println(status.passed ? "✓ PASS" : "✗ FAIL");
+        Serial.print(status.passed ? "PASS" : "FAIL");
+        Serial.print(" (");
+        Serial.print(TestUtils::getBusName(detected_hw.ms5611_bus));
+        Serial.print(" @ 0x");
+        Serial.print(detected_hw.ms5611_addr, HEX);
+        Serial.println(")");
+        if (!status.passed && status.detail[0] != '\0') {
+            Serial.print("  -> ");
+            Serial.println(status.detail);
+        }
     }
-    
+
     if (detected_hw.gps_detected) {
         status = test_state_machine.getComponentStatus(COMP_GPS);
         Serial.print("u-blox GPS:          ");
-        Serial.println(status.passed ? "✓ PASS" : "✗ FAIL");
+        Serial.println(status.passed ? "PASS" : "FAIL");
+        if (!status.passed && status.detail[0] != '\0') {
+            Serial.print("  -> ");
+            Serial.println(status.detail);
+        }
     }
-    
+
     if (detected_hw.sd_card_detected) {
         status = test_state_machine.getComponentStatus(COMP_SD_CARD);
         Serial.print("SD Card:             ");
-        Serial.println(status.passed ? "✓ PASS" : "✗ FAIL");
+        Serial.println(status.passed ? "PASS" : "FAIL");
+        if (!status.passed && status.detail[0] != '\0') {
+            Serial.print("  -> ");
+            Serial.println(status.detail);
+        }
     }
     
     Serial.println();
@@ -429,7 +587,9 @@ void MenuSystem::handleGenerateReport() {
         Serial.println("### ICM-20948 9-DOF IMU");
         TestStatus status = test_state_machine.getComponentStatus(COMP_ICM20948);
         Serial.print("**Status:** ");
-        Serial.println(status.passed ? "✓ PASS" : "✗ FAIL");
+        Serial.println(status.passed ? "PASS" : "FAIL");
+        Serial.print("**I2C Bus:** ");
+        Serial.println(TestUtils::getBusName(detected_hw.icm20948_bus));
         Serial.print("**I2C Address:** 0x");
         Serial.println(detected_hw.icm20948_addr, HEX);
         
@@ -483,7 +643,9 @@ void MenuSystem::handleGenerateReport() {
         Serial.println("### KX134 High-G Accelerometer");
         TestStatus status = test_state_machine.getComponentStatus(COMP_KX134);
         Serial.print("**Status:** ");
-        Serial.println(status.passed ? "✓ PASS" : "✗ FAIL");
+        Serial.println(status.passed ? "PASS" : "FAIL");
+        Serial.print("**I2C Bus:** ");
+        Serial.println(TestUtils::getBusName(detected_hw.kx134_bus));
         Serial.print("**I2C Address:** 0x");
         Serial.println(detected_hw.kx134_addr, HEX);
         
@@ -514,7 +676,9 @@ void MenuSystem::handleGenerateReport() {
         Serial.println("### MS5611 Barometric Pressure Sensor");
         TestStatus status = test_state_machine.getComponentStatus(COMP_MS5611);
         Serial.print("**Status:** ");
-        Serial.println(status.passed ? "✓ PASS" : "✗ FAIL");
+        Serial.println(status.passed ? "PASS" : "FAIL");
+        Serial.print("**I2C Bus:** ");
+        Serial.println(TestUtils::getBusName(detected_hw.ms5611_bus));
         Serial.print("**I2C Address:** 0x");
         Serial.println(detected_hw.ms5611_addr, HEX);
         
@@ -545,8 +709,12 @@ void MenuSystem::handleGenerateReport() {
         Serial.println("### u-blox GPS/GNSS Receiver");
         TestStatus status = test_state_machine.getComponentStatus(COMP_GPS);
         Serial.print("**Status:** ");
-        Serial.println(status.passed ? "✓ PASS" : "✗ FAIL");
+        Serial.println(status.passed ? "PASS" : "FAIL");
         Serial.println("**Interface:** I2C (0x42)");
+        if (!status.passed && status.detail[0] != '\0') {
+            Serial.print("**Error:** ");
+            Serial.println(status.detail);
+        }
         
         Serial.println();
         Serial.println("**Last Position Data:**");
@@ -560,21 +728,25 @@ void MenuSystem::handleGenerateReport() {
         Serial.println("### SD Card (SDIO)");
         TestStatus status = test_state_machine.getComponentStatus(COMP_SD_CARD);
         Serial.print("**Status:** ");
-        Serial.println(status.passed ? "✓ PASS" : "✗ FAIL");
+        Serial.println(status.passed ? "PASS" : "FAIL");
         Serial.println("**Interface:** Teensy 4.1 Built-in SDIO");
+        if (!status.passed && status.detail[0] != '\0') {
+            Serial.print("**Error:** ");
+            Serial.println(status.detail);
+        }
         Serial.println("**Operations Tested:**");
-        Serial.println("- File Write: ✓");
-        Serial.println("- File Read: ✓");
-        Serial.println("- File Delete: ✓");
+        Serial.println("- File Write");
+        Serial.println("- File Read");
+        Serial.println("- File Delete");
         Serial.println();
     }
     
     // I/O Systems
     Serial.println("### Digital I/O Systems");
-    Serial.println("**NeoPixel LEDs:** ✓ Tested (RGB control functional)");
-    Serial.println("**Buzzer:** ✓ Tested (PWM tones functional)");
-    Serial.println("**Pyro Channels:** ✓ Tested (continuity check only, no firing)");
-    Serial.println("**Servo Outputs:** ✓ Tested (PWM signal generation)");
+    Serial.println("**NeoPixel LEDs (x2):** Tested (RGB control functional)");
+    Serial.println("**Buzzer:** Tested (PWM tones functional)");
+    Serial.println("**Pyro Channels:** Tested (continuity check only, no firing)");
+    Serial.println("**Servo Outputs:** Tested (PWM signal generation)");
     Serial.println();
     
     // Notes

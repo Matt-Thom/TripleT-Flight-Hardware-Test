@@ -15,14 +15,18 @@ float AccelerometerTest::last_x = 0, AccelerometerTest::last_y = 0, Acceleromete
 // SparkFun KX13X library
 static SparkFun_KX134 accel;
 
-TestStatus AccelerometerTest::runTest(uint8_t i2c_address) {
-    TestStatus status = {true, true, false, nullptr};
-    
+TestStatus AccelerometerTest::runTest(uint8_t i2c_address, TwoWire& bus) {
+    TestStatus status = {true, true, false, nullptr, {0}};
+
     SerialOutput::printTestHeader("KX134 High-G Accelerometer");
     FeedbackControl::feedbackTestStart();
-    
+
     // Initialize
-    if (!initialize(i2c_address)) {
+    if (!initialize(i2c_address, bus)) {
+        const char* bus_name = (&bus == &Wire) ? "Wire" : (&bus == &Wire1) ? "Wire1" : "Wire2";
+        snprintf(status.detail, sizeof(status.detail),
+                 "KX134 init failed at 0x%02X on %s: check wiring/power",
+                 i2c_address, bus_name);
         SerialOutput::printError("KX134", "Initialization failed");
         status.passed = false;
         status.error_msg = "Initialization failed";
@@ -37,6 +41,10 @@ TestStatus AccelerometerTest::runTest(uint8_t i2c_address) {
     uint32_t wait_start = millis();
     while (!accel.dataReady()) {
         if (millis() - wait_start > 2000) { // 2 second timeout
+            const char* bus_name = (&bus == &Wire) ? "Wire" : (&bus == &Wire1) ? "Wire1" : "Wire2";
+            snprintf(status.detail, sizeof(status.detail),
+                     "KX134 timed out waiting for dataReady at 0x%02X on %s (2000ms)",
+                     i2c_address, bus_name);
             SerialOutput::printError("KX134", "Timed out waiting for dataReady() flag.");
             Serial.println("    The sensor is not producing new data. Check hardware.");
             status.passed = false;
@@ -66,6 +74,9 @@ TestStatus AccelerometerTest::runTest(uint8_t i2c_address) {
     }
     
     if (valid_samples == 0) {
+        snprintf(status.detail, sizeof(status.detail),
+                 "KX134 collected 0/%d samples: no data from sensor",
+                 KX134_SAMPLE_COUNT);
         SerialOutput::printError("KX134", "No valid samples collected");
         status.passed = false;
         status.error_msg = "No valid samples";
@@ -99,12 +110,16 @@ TestStatus AccelerometerTest::runTest(uint8_t i2c_address) {
     return status;
 }
 
-TestStatus AccelerometerTest::runLongTest(uint8_t i2c_address) {
-    TestStatus status = {true, true, false, nullptr};
-    
+TestStatus AccelerometerTest::runLongTest(uint8_t i2c_address, TwoWire& bus) {
+    TestStatus status = {true, true, false, nullptr, {0}};
+
     SerialOutput::printTestHeader("KX134 (Long-Form Data Stream)");
-    
-    if (!initialize(i2c_address)) {
+
+    if (!initialize(i2c_address, bus)) {
+        const char* bus_name = (&bus == &Wire) ? "Wire" : (&bus == &Wire1) ? "Wire1" : "Wire2";
+        snprintf(status.detail, sizeof(status.detail),
+                 "KX134 init failed at 0x%02X on %s: check wiring/power",
+                 i2c_address, bus_name);
         SerialOutput::printError("KX134", "Initialization failed");
         status.passed = false;
         status.error_msg = "Initialization failed";
@@ -150,16 +165,14 @@ bool AccelerometerTest::detect(uint8_t& address) {
     return alternate;
 }
 
-bool AccelerometerTest::initialize(uint8_t address) {
-    Wire.begin();
-    
+bool AccelerometerTest::initialize(uint8_t address, TwoWire& bus) {
     // Try to stop the accelerometer first to get it into a known state.
     // This is important if a test has been run before.
     accel.enableAccel(false);
-    delay(20); 
+    delay(20);
 
     // Now begin communication
-    if (!accel.begin(Wire, address)) {
+    if (!accel.begin(bus, address)) {
         Serial.println("  [ERROR] KX134 begin() failed. Check wiring and WHO_AM_I value.");
         return false;
     }

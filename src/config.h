@@ -26,6 +26,9 @@
 // ============================================================================
 #define I2C_SPEED 400000  // 400 kHz standard mode
 
+// I2C Bus Count (Teensy 4.1 has Wire, Wire1, Wire2)
+#define I2C_BUS_COUNT 3
+
 // I2C Sensor Addresses
 #define ICM20948_ADDR_PRIMARY 0x68
 #define ICM20948_ADDR_ALTERNATE 0x69
@@ -45,7 +48,7 @@
 
 // NeoPixel LED
 #define NEOPIXEL_PIN 2
-#define NEOPIXEL_COUNT 1
+#define NEOPIXEL_COUNT 2
 
 // Buzzer (PWM)
 #define BUZZER_PIN 9
